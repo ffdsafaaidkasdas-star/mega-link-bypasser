@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.5
+// @version      0.6
 // @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise; local LootLabs/lockr/rekonise; optional bypass.vip fallback; heuristic detection.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicensed
@@ -77,6 +77,8 @@ function BpBlock(){ return 1; }
 function fakeHidden(){ try{Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});}catch{} }
 function meta(href){ try{document.head.appendChild(Object.assign(document.createElement('meta'),{name:'referrer',content:'origin'})); Object.assign(document.createElement('a'),{href}).click(); state.finished=true;}catch{location.assign(href);} }
 function redirect(url, blog=false){ if(!url||state.finished) return; if(!/^https?:\/\//i.test(url)&&!url.startsWith('//')) return; state.finished=true; uiStatus('Redirecting: '+String(url).slice(0,90)); setTimeout(()=>{location.assign(url);}, blog&&cfg.get('BlogDelay')?cfg.get('SetDelay')*1000:120); }
+console.log('[MLB] redirect called:', url, '| already finished =', state.finished);
+  if(!url||state.finished) return;
 function setActiveElement(selector){ elementReady(selector).then(el=>{const t=el.tabIndex;el.tabIndex=0;el.focus();el.tabIndex=t;}); }
 function elementReady(selector){ return new Promise(res=>{const el=bp(selector);if(el)return res(el);const o=new MutationObserver(()=>{const e=bp(selector);if(e){o.disconnect();res(e);}});o.observe(document.documentElement,{childList:true,subtree:true});}); }
 function DecodeBase64(s,times=1){ let d=s; for(let i=0;i<times;i++) d=atob(d); return d; }
