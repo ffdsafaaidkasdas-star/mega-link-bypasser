@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.8
-// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account work.ink login; local LootLabs/lockr/rekonise; optional bypass.vip fallback; heuristic detection.
+// @version      0.8.1
+// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account work.ink login; local LootLabs/lockr/rekonise; optional bypass.vip fallback.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicense
 // @homepageURL  https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
@@ -32,22 +32,22 @@
 // @connect      adbypass.org
 // @connect      self
 // @connect      *
-// @downloadURL  https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.user.js
-// @updateURL    https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.user.js
+// @downloadURL  https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.js
+// @updateURL    https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.js
 // ==/UserScript==
 
 (() => {
 'use strict';
-const VERSION = '0.8';
+const VERSION = '0.8.1';
 const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
 const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
 const HREF = location.href;
 const BpParams = new URLSearchParams(location.search);
-const state = { finished: false, tier: 0, engine: '', report: null };
+const state = { finished: false, tier: 0, engine: '' };
 const TOP = window.self === window.top;
 
 /* ============================ config ============================ */
-const CFG_DEFAULTS = { BlogDelay:false, SetDelay:5, TimerFC:false, TDelay:1000, RightFC:false, BlockFC:true, BlockPop:false, AntiDebug:false, Audio:false, Adblock:true, Prompt:false, Anima:false, hCaptcha:false, SameTab:false, AutoDL:true, remoteFallback:false, heuristics:true, vipKey:'', premiumKey:'', lvDelay:30, openNewTab:true, pendingWorkinkLogin:false };
+const CFG_DEFAULTS = { BlogDelay:false, SetDelay:5, TimerFC:false, TDelay:1000, RightFC:false, BlockFC:true, BlockPop:false, AntiDebug:false, Audio:false, Adblock:true, Prompt:false, Anima:false, hCaptcha:false, SameTab:false, AutoDL:true, remoteFallback:false, vipKey:'', premiumKey:'', lvDelay:30, openNewTab:true, pendingWorkinkLogin:false };
 const cfg = { get(k){ return GM_getValue('mlb_'+k, CFG_DEFAULTS[k]); }, set(k,v){ GM_setValue('mlb_'+k, v); } };
 const REMOTE = () => cfg.get('remoteFallback');
 const log = (...m) => console.log('[MLB]', ...m);
@@ -1415,86 +1415,6 @@ function vipReturn(){
   });
 }
 
-/* ============================ heuristic tier ============================ */
-function b64d(s){ if(!s) return null; s=String(s).replace(/-/g,'+').replace(/_/g,'/').replace(/\s/g,''); for(let p=0;p<4;p++){ try{ return atob(s+'='.repeat(p)); }catch{} } return null; }
-function isExt(u){ try{ const x=new URL(u); return (x.protocol==='http:'||x.protocol==='https:')&&x.hostname!==HOST&&!x.hostname.endsWith('.'+HOST); }catch{ return false; } }
-function decodeChain(v,depth=5){
-  if(!v) return null;
-  let cur=String(v); const seen=new Set();
-  for(let i=0;i<=depth;i++){
-    if(isExt(cur)) return cur;
-    if(seen.has(cur)) break;
-    seen.add(cur);
-    let next=null;
-    try{ const d=decodeURIComponent(cur); if(d!==cur){ if(isExt(d)) return d; next=d; } }catch{}
-    const b=b64d(cur); if(b){ if(isExt(b)) return b; next=b; }
-    if(!next) break;
-    cur=next;
-  }
-  const r=Decrypter(cur); if(isExt(r)) return r;
-  const rb=b64d(Decrypter(cur)); if(rb&&isExt(rb)) return rb;
-  return null;
-}
-const PARAM_KEYS=['url','u','s','id','safe','code','r','go','link','redirect','anonym','target','data','q','urls','linkAlias','web','adlinkfly','safelink_redirect','cc','dest','destination','out','to','v','api','token'];
-function tryParams(){
-  for(const k of PARAM_KEYS){
-    if(!BpParams.has(k)) continue;
-    const v=BpParams.get(k);
-    const d=decodeChain(v); if(d) return d;
-    const j=(b64d(v)||v).match(/"(?:safelink|link|url)"\s*:\s*"(https?:[^"]+)"/);
-    if(j){ const dj=decodeChain(j[1].replace(/\\\//g,'/')); if(dj) return dj; }
-  }
-  const h=location.hash;
-  if(h&&h.length>8){ const d=decodeChain(h.replace(/^#!?/,'')); if(d) return d; }
-  for(const [re,fn] of [[/\/goto\/([^/?#]+)/,m=>decodeChain(m[1])],[/\/out\/?\?([^#]+)/,m=>decodeChain(m[1])],[/\/t\/([^/?#]+)/,m=>decodeChain(m[1].replace(/\+P/g,''))],[/\/away\/([^/?#]+)/,m=>decodeChain(m[1])],[/\/s\.php\?i=([^&]+)/,m=>decodeChain(m[1])]]){
-    const m=HREF.match(re); if(m){ const d=fn(m); if(d) return d; }
-  }
-  return null;
-}
-function scanB64(){
-  try{
-    const m=document.documentElement.innerHTML.match(/aHR0c[A-Za-z0-9+\/=_-]{10,}/);
-    if(!m) return null;
-    const d=b64d(m[0]);
-    if(d&&isExt(d)) return d;
-    if(d?.includes('url=')){ const p=decodeChain(d.split('url=')[1].split('&')[0]); if(p) return p; }
-  }catch{}
-  return null;
-}
-function heuristic(){
-  const html=document.documentElement.innerHTML, text=(document.body?.innerText||'').toLowerCase();
-  const checks=[
-    ['encoded destination in URL/hash',20,!!tryParams()],
-    ['known ad-gate DOM kit',15,!!bp('#link-view,a.get-link,#tp98,#wpsafe-link,#invisibleCaptchaShortlink,form#go-link,#monetiza,.skipButton,#yuidea,#pro-continue,button#cbt')],
-    ['base64 destination blob',15,!!scanB64()||/safelink_redirect=|window\.open\(['"]https?:/.test(html)],
-    ['countdown / skip wording',10,/(please wait|wait \d+|seconds?|skip (ad|link)|get link|continue to|your link is ready|generate link)/.test(text)],
-    ['captcha gate',10,captchaPresent()&&/(verify|human|robot|captcha)/.test(text)],
-    ['ad / anti-adblock markers',10,/adsbygoogle|popunder|adblock|anti[- ]?ad|disable[- ]?devtool/.test(html.toLowerCase())],
-    ['short random slug',5,/^\/[A-Za-z0-9]{5,12}\/?$/.test(location.pathname)],
-    ['meta refresh / timed redirect',10,!!bp('meta[http-equiv="refresh" i]')||/setTimeout\([^)]*location\.(href|replace|assign)/.test(html)],
-    ['multiple redirect params',5,(HREF.match(/[?&](url|u|s|go|redirect|link)=/g)||[]).length>=2]
-  ];
-  const score=checks.reduce((s,c)=>s+(c[2]?c[1]:0),0);
-  state.report={host:HOST,score,checks};
-  return score;
-}
-async function genericEngine(){
-  await ready();
-  const p=tryParams(); if(p) return redirect(p);
-  const b=scanB64(); if(b) return redirect(b);
-  const mr=bp('meta[http-equiv="refresh" i]');
-  if(mr){ const m=(mr.content||'').match(/url=(.+)/i); if(m&&isExt(m[1].replace(/['"]/g,''))) return redirect(m[1].replace(/['"]/g,'')); }
-  let clicks=0; const deadline=Date.now()+25000;
-  while(Date.now()<deadline&&!state.finished&&clicks<6){
-    if(captchaPresent()&&!captchaSolved()){ uiStatus('waiting for captcha…'); await sleep(1500); continue; }
-    const btn=[...document.querySelectorAll('button,a.btn,input[type="submit"]')].find(e=>e.offsetParent&&!e.disabled&&/get link|continue|skip|next|proceed/i.test(e.innerText||e.value||'')&&!/ad|sponsor|download now/i.test(e.innerText||''));
-    if(btn){ clicks++; try{ btn.click(); }catch{} }
-    const a=[...document.querySelectorAll('a[href]')].find(e=>e.offsetParent&&isExt(e.href)&&/get.?link|destination|continue/i.test((e.innerText||'')+(e.className||'')));
-    if(a) return redirect(a.href);
-    await sleep(1500);
-  }
-}
-
 /* ============================ orchestrator ============================ */
 const EVADE_MAP=[
   {re:/(^|\.)work\.ink$/i,name:'work.ink (Evade relay)',run:evadeWorkink,primary:true,applicable:workinkIsLinkPage},
@@ -1510,7 +1430,6 @@ async function boot(){
   adbResult();
   evadeSnipe();
 
-  // pending own-account login carried over from another tab
   if(HOST==='work.ink' && cfg.get('pendingWorkinkLogin')){
     cfg.set('pendingWorkinkLogin', false);
     state.tier=2; state.engine='work.ink (own account login)';
@@ -1522,7 +1441,7 @@ async function boot(){
 
   const ev=EVADE_MAP.find(e=>e.re.test(HOST));
   if(ev&&ev.primary){
-    if(ev.applicable && !ev.applicable()) return;   // homepage / token / destination pages: do nothing
+    if(ev.applicable && !ev.applicable()) return;
     state.tier=2; state.engine=ev.name; uiStatus(ev.name+'…');
     await ev.run();
     if(!state.finished&&REMOTE()) adbypass();
@@ -1547,21 +1466,26 @@ async function boot(){
   }
   if(REMOTE()&&(VIP_RE.test(HOST)||ADB_RE.test(HOST))){ state.tier=3; VIP_RE.test(HOST)?vipBypass():adbypass(); return; }
 
-  if(!cfg.get('heuristics')) return;
-  if(/\/(login|signin|signup|account|checkout|cart|password)/i.test(location.pathname)) return;
-  await ready(); await sleep(1500);
-  if(state.finished) return;
-  const score=heuristic();
-  if(score>75){ state.tier=4; uiStatus(`Unlisted ad-link detected (score ${score}/100). Bypassing locally…`); await genericEngine(); if(!state.finished) uiStatus('Local bypass failed. Click "remote" to try a resolver.'); }
-  else uiRoot?.remove();
+  // Unlisted sites: do nothing. Heuristic engine removed.
+  uiRoot?.remove();
+  return;
 }
 
 /* ============================ menu ============================ */
-GM_registerMenuCommand('MLB: Detection report',()=>{ console.table(state.report?state.report.checks.map(c=>({check:c[0],weight:c[1],passed:c[2]})):[{note:'listed site or heuristics off'}]); alert(`mega-link-bypasser v${VERSION}\nHost: ${HOST}\nTier: ${state.tier||'n/a'}\nEngine: ${state.engine||'n/a'}\nHeuristic: ${state.report?state.report.score+'/100':'n/a'}\nRemote fallback: ${REMOTE()?'ON':'OFF'}\nwork.ink session: ${(()=>{try{return localStorage.getItem('customerToken')?'present':'none';}catch{return 'n/a';}})()}`); });
+GM_registerMenuCommand('MLB: Detection report',()=>{
+  const wi = (()=>{try{return localStorage.getItem('customerToken')?'present':'none';}catch{return 'n/a';}})();
+  alert([
+    `mega-link-bypasser v${VERSION}`,
+    `Host: ${HOST}`,
+    `Tier: ${state.tier || 'n/a'}`,
+    `Engine: ${state.engine || 'n/a'}`,
+    `Remote fallback: ${REMOTE() ? 'ON' : 'OFF'}`,
+    `work.ink session: ${wi}`
+  ].join('\n'));
+});
 GM_registerMenuCommand('MLB: Log into work.ink (own account)',()=>{ workinkOwnLogin(); });
 GM_registerMenuCommand('MLB: Clear work.ink session',()=>{ try{ localStorage.removeItem('customerToken'); }catch{} try{ document.cookie='wpsession=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'; }catch{} alert('work.ink session cleared.'); });
 GM_registerMenuCommand('MLB: Toggle remote fallback (default OFF)',()=>{ const v=!REMOTE(); cfg.set('remoteFallback',v); alert('Remote fallback: '+(v?'ON':'OFF')); });
-GM_registerMenuCommand('MLB: Toggle heuristic engine',()=>{ const v=!cfg.get('heuristics'); cfg.set('heuristics',v); alert('Heuristics: '+(v?'ON':'OFF')); });
 GM_registerMenuCommand('MLB: Toggle AutoDL (file hosts)',()=>{ const v=!cfg.get('AutoDL'); cfg.set('AutoDL',v); alert('AutoDL: '+(v?'ON':'OFF')); });
 GM_registerMenuCommand('MLB: Force remote (adbypass) now',()=>{ state.finished=false; adbypass(); });
 GM_registerMenuCommand('MLB: Force remote (bypass.vip) now',()=>{ state.finished=false; vipBypass(); });
