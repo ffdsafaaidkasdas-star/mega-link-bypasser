@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.6
+// @version      0.7
 // @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise; local LootLabs/lockr/rekonise; optional bypass.vip fallback; heuristic detection.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicensed
