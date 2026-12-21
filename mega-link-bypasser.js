@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.4
+// @version      0.5
 // @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise; local LootLabs/lockr/rekonise; optional bypass.vip fallback; heuristic detection.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicensed
@@ -253,9 +253,10 @@ function bassEarly(){
     const h = new URL(HREF);
     const host = h.hostname.toLowerCase().replace(/^www\./, '');
     const path = h.pathname;
-    const go = (u, viaMeta = false) => {
+        const go = (u, viaMeta = false) => {
       if (!u) return false;
-      state.tier = 1;                 // so "Detection report" shows Tier 1
+      console.log('[MLB] sl hit:', host, path, '->', u);   // ← add here
+      state.tier = 1;
       viaMeta ? meta(u) : redirect(u);
       return true;
     };
