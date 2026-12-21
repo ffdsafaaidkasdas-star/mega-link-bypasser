@@ -32,8 +32,8 @@
 // @connect      adbypass.org
 // @connect      self
 // @connect      *
-// @downloadURL  https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.js
-// @updateURL    https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.js
+// @downloadURL  https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.user.js
+// @updateURL    https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.user.js
 // ==/UserScript==
 
 (() => {
