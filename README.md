@@ -90,5 +90,3 @@ All the actual bypass work belongs to the original authors:
 ## Transparency
 
 made with some help from qwen
-``# mega-link-bypasser
-a userscript designed for violentmonkey combining functionality of multiple other ad link bypassing userscripts
