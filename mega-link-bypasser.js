@@ -248,16 +248,53 @@ function bassEarly(){
     if(cfg.get('BlockPop'))BlockPopup();
   });
   BP('(cryptowidgets|melodyspot|carsmania|cookinguide|tvseriescentral|cinemascene|hobbymania|plantsguide|furtnitureplanet|petsguide|gputrends|gamestopia|ountriesguide|carstopia|makeupguide|gadgetbuzz|coinsvalue|coinstrend|coinsrise|webfreetools|wanderjourney|languagefluency|giftmagic|bitwidgets|virtuous-tech|retrocove|vaultfind|geotides|renovatehub|playallgames|countriesguide).net|(freeoseocheck|insurancexguide|funplayarcade|origamiarthub|fitbodygenius|illustrationmaster|selfcareinsights|constructorspro|ecofriendlyz|virtualrealitieshub|wiki-topia|techiephone|brewmasterly|teknoasian|lifeprovy|chownest|mythnest|homesteadfeast|gizmoera|tastywhiz|speakzyo).com|(bubblix|dailytech-news).eu|(biit|carfocus).site|coinscap.info|insurancegold.in|wii.si',TrustMe);
-  // sl quick cases
-  const h=new URL(HREF);
-  if(h.host==='go.paylinks.cloud'&&/^\/([a-zA-Z0-9]{10,12})$/.test(h.pathname))redirect('https://paylinks.cloud/'+RegExp.$1);
-  if(h.host==='multiup.io'&&HREF.includes('/download/'))redirect(HREF.replace('download/','en/mirror/'));
-  if(h.host==='social-unlock.com'&&/^\/([^/]+)/.test(h.pathname))redirect('https://social-unlock.com/redirect/'+RegExp.$1);
-  if(h.host==='pixeldrain.com'&&HREF.includes('/u/'))redirect(HREF.replace('/u/','/api/file/')+'?download');
-  if((h.host==='www.google.com'||h.host==='google.com')&&h.pathname==='/url')redirect(h.searchParams.get('q')||h.searchParams.get('url'));
-  if((h.host==='shrs.link'||h.host==='shareus.io')&&/^\/old\/([^/]+)/.test(h.pathname))redirect('https://jobform.in/?link='+RegExp.$1);
-  if(h.host==='gamezigg.com'&&h.pathname==='/verify/'&&/^\?([^&]+)/.test(h.search))meta('https://get.megafly.in/'+RegExp.$1);
-}
+    // --- sl quick cases (www-safe, path-anchored, loop-safe) ---
+  (() => {
+    const h = new URL(HREF);
+    const host = h.hostname.toLowerCase().replace(/^www\./, '');
+    const path = h.pathname;
+    const go = (u, viaMeta = false) => {
+      if (!u) return false;
+      state.tier = 1;                 // so "Detection report" shows Tier 1
+      viaMeta ? meta(u) : redirect(u);
+      return true;
+    };
+
+    if (host === 'go.paylinks.cloud') {
+      const m = path.match(/^\/([a-zA-Z0-9]{10,12})\/?$/);
+      if (m) return go('https://paylinks.cloud/' + m[1]);
+    }
+
+    if (host === 'multiup.io' || host === 'multiup.org' || host === 'multiup.eu') {
+      const m = path.match(/^\/(?:[a-z]{2}\/)?download\/(.+)$/i);
+      if (m) return go(h.origin + '/en/mirror/' + m[1] + h.search);
+    }
+
+    if (host === 'social-unlock.com') {
+      const m = path.match(/^\/([^/]+)\/?$/);   // anchored: won't re-match /redirect/x
+      if (m && m[1] !== 'redirect') return go(h.origin + '/redirect/' + m[1] + h.search);
+    }
+
+    if (host === 'pixeldrain.com') {
+      const m = path.match(/^\/u\/([A-Za-z0-9]+)\/?$/);
+      if (m) return go(h.origin + '/api/file/' + m[1] + '?download');
+    }
+
+    if (/(^|\.)google\.[a-z.]{2,6}$/.test(host) && path === '/url') {
+      const q = h.searchParams.get('q') || h.searchParams.get('url');
+      if (q && /^https?:\/\//i.test(q)) return go(q);
+    }
+
+    if (host === 'shrs.link' || host === 'shareus.io') {
+      const m = path.match(/^\/old\/([^/]+)/);
+      if (m) return go('https://jobform.in/?link=' + encodeURIComponent(m[1]));
+    }
+
+    if (host === 'gamezigg.com' && path === '/verify/') {
+      const m = h.search.match(/^\?([^&]+)/);
+      if (m) return go('https://get.megafly.in/' + m[1], true);
+    }
+  })();
 
 /* ============================ BASS ENGINE 1: DOM (onHtmlLoaded) registrations ============================ */
 function bassDom(){
