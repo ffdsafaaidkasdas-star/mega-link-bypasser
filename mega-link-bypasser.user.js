@@ -1,16 +1,17 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.8.1
-// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account work.ink login; local LootLabs/lockr/rekonise; optional bypass.vip fallback.
+// @version      0.9
+// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account work.ink login; local LootLabs/lockr/rekonise; optional bypass.vip fallback. Strict host gating.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicense
 // @homepageURL  https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
 // @match        *://*/*
-// @exclude      /^(https?:\/\/)([^/]+\.)?(cloudflare|github|gitlab|aliyun|reddit|bing|yahoo|microsoft|apple|whatsapp|amazon|ebay|paypal|payoneer|skrill|stripe|stripecdn|tipalti|wise|discord|tokopedia|taobao|taboola|aliexpress|netflix|citigroup|spotify|bankofamerica|hsbc|blogger|atlassian|pinterest|twitter|x|live|linkedin|fastbull|tradingview|deepseek|chatgpt|openai|grok|bilibili|indodax|bmcdn6|fbsbx|googlesyndication|amazon-adsystem|pubmatic|gstatic)\.(com|org|net|me|ai|co|tv)\//
-// @exclude      /^(https?:\/\/)([^/]+\.)?(greasyfork|openuserjs|telegram|wikipedia|lichess|codeberg|stackoverflow)\.org\//
+// @exclude      /^(https?:\/\/)([^/]+\.)?(youtube|googlevideo|ytimg|qwen|qwenlm|cloudflare|github|gitlab|aliyun|reddit|bing|yahoo|microsoft|apple|whatsapp|amazon|ebay|paypal|payoneer|skrill|stripe|stripecdn|tipalti|wise|discord|tokopedia|taobao|taboola|aliexpress|netflix|citigroup|spotify|bankofamerica|hsbc|blogger|atlassian|pinterest|twitter|x|live|linkedin|fastbull|tradingview|deepseek|chatgpt|openai|grok|bilibili|indodax|bmcdn6|fbsbx|googlesyndication|amazon-adsystem|pubmatic|gstatic)\.(com|org|net|me|ai|co|tv|be)\//
+// @exclude      /^(https?:\/\/)([^/]+\.)?(greasyfork|openuserjs|telegram|wikipedia|lichess|codeberg|stackoverflow|anthropic|claude)\.(org|com|ai)\//
 // @exclude      /^https?:\/\/([^/]+\.)?(edu|gov)(\.[a-z]{2})?\//
-// @exclude      /^https?:\/\/(accounts|studio|mail|drive|docs)\.google\.com\//
+// @exclude      /^https?:\/\/(accounts|studio|mail|drive|docs|gemini|bard)\.google\.com\//
+// @exclude      /^https?:\/\/(chat|api|platform|auth)\.(qwen|qwenlm|openai|anthropic)\.(ai|com)\//
 // @exclude      /^https?:\/\/(facebook|instagram|tiktok)\.com\/(?!(flx\/warn|linkshim|link\/v2))/
 // @run-at       document-start
 // @grant        GM_setValue
@@ -38,7 +39,7 @@
 
 (() => {
 'use strict';
-const VERSION = '0.8.1';
+const VERSION = '0.9';
 const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
 const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
 const HREF = location.href;
@@ -46,12 +47,22 @@ const BpParams = new URLSearchParams(location.search);
 const state = { finished: false, tier: 0, engine: '' };
 const TOP = window.self === window.top;
 
+/* ============================ HARD HOST GATE ============================ */
+const BLOCKED_HOSTS = /(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|qwen\.ai|qwenlm\.ai|tongyi\.aliyun\.com|chatgpt\.com|openai\.com|anthropic\.com|claude\.ai|cloudflare\.com|github\.com|gitlab\.com|aliyun\.com|reddit\.com|bing\.com|yahoo\.com|microsoft\.com|apple\.com|whatsapp\.com|amazon\.com|ebay\.com|paypal\.com|payoneer\.com|skrill\.com|stripe\.com|tipalti\.com|wise\.com|discord\.com|tokopedia\.com|taobao\.com|taboola\.com|aliexpress\.com|netflix\.com|citigroup\.com|spotify\.com|bankofamerica\.com|hsbc\.com|blogger\.com|atlassian\.com|pinterest\.com|twitter\.com|x\.com|live\.com|linkedin\.com|tradingview\.com|deepseek\.com|grok\.com|bilibili\.com|indodax\.com|fbsbx\.com|googlesyndication\.com|amazon-adsystem\.com|pubmatic\.com|gstatic\.com|greasyfork\.org|openuserjs\.org|telegram\.org|wikipedia\.org|lichess\.org|codeberg\.org|stackoverflow\.com|facebook\.com|instagram\.com|tiktok\.com)$/i;
+if (BLOCKED_HOSTS.test(HOST)) return;
+if (/(^|\.)google\.[a-z.]{2,6}$/.test(HOST) && location.pathname !== '/url') return;
+if (/\.(edu|gov)(\.[a-z]{2})?$/.test(HOST)) return;
+if (!TOP && !/red-square\.space|kys\.linkvertise\.lol|red-square-fallback\.luarmor\.lol|lootdest\.org|loot-link\.com|loot-links\.com|links\.lootlabs\.gg|ultra-links\.net|lootboost\.net|fast-links\.org/i.test(HOST)) return;
+
+const MODULE_RE = /^(psa\.wf|go2\.pics|cashgrowth\.online|starkroboticsfrc\.com|ravellawfirm\.com|themezon\.net|mrproblogger\.com|fc-lc\.xyz|fc\.lc|jobzhub\.store|tpi\.li|oii\.la|bitcotrade\.net|mobiend\.com|adurl\.io|uiil\.ink|get-to\.link|acortalink\.(me|net)|bstlar\.com|(mega-enlace|acortados)\.com|tulink\.org|quickeemail\.com|paster\.so|go\.paylinks\.cloud|multiup\.(io|org|eu)|social-unlock\.com|pixeldrain\.com|shrs\.link|shareus\.io|gamezigg\.com)$/i;
+
 /* ============================ config ============================ */
 const CFG_DEFAULTS = { BlogDelay:false, SetDelay:5, TimerFC:false, TDelay:1000, RightFC:false, BlockFC:true, BlockPop:false, AntiDebug:false, Audio:false, Adblock:true, Prompt:false, Anima:false, hCaptcha:false, SameTab:false, AutoDL:true, remoteFallback:false, vipKey:'', premiumKey:'', lvDelay:30, openNewTab:true, pendingWorkinkLogin:false };
 const cfg = { get(k){ return GM_getValue('mlb_'+k, CFG_DEFAULTS[k]); }, set(k,v){ GM_setValue('mlb_'+k, v); } };
 const REMOTE = () => cfg.get('remoteFallback');
 const log = (...m) => console.log('[MLB]', ...m);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mark = () => { if(!state.tier) state.tier = 1; };
 
 /* ============================ BASS helper layer ============================ */
 function CloudPS(checkFrames=false, captchaSite=false, checkFlare=true){
@@ -325,18 +336,23 @@ function extractFlexibleUrl(dataString){
   try{ out=decodeURIComponent(out); }catch{}
   return out;
 }
+
+/* ---- probe-aware router: records a match without executing handlers ---- */
+let PROBE = false, probeHit = false;
 function BP(match,exclude,data,url='',blog=false,all=false){
   if(CloudPS()) return;
   if(typeof exclude==='function'){ data=exclude; exclude=null; url=''; blog=false; all=false; }
-  if(!new RegExp(match).test(location.host)) return;
-  if(exclude && new RegExp(exclude).test(location.host)) return;
+  let re; try{ re=new RegExp(match); }catch{ return; }
+  if(!re.test(location.host)) return;
+  if(exclude){ try{ if(new RegExp(exclude).test(location.host)) return; }catch{} }
+  if(PROBE){ probeHit = true; return; }
   state.tier=1;
   if(typeof data==='function'){ try{ data(); }catch(e){ log('BP fn',e.message); } return; }
   if(typeof data==='string'){
     const params=data.split(',');
     if(params.every(p=>BpParams.has(p.replace(/\+[0-9]+/,'')))){
       const use=params[0].replace(/\+[0-9]+/,'');
-      let value = all ? BpParams.getAll(use).find(u=>new RegExp(match).test(u)) : BpParams.get(use);
+      let value = all ? BpParams.getAll(use).find(u=>re.test(u)) : BpParams.get(use);
       if(!value||value.includes('st?')) value=extractFlexibleUrl(params[0]);
       if(value) redirect(url+value,blog);
     } else { const v=extractFlexibleUrl(data); if(v) redirect(url+v,blog); }
@@ -369,6 +385,19 @@ function ui(){
 }
 function uiStatus(t){ try{ ui(); uiText.textContent=t; }catch{} }
 
+/* ============================ global features (post-gate only) ============================ */
+function applyGlobalFeatures(){
+  if(CloudPS(true,true,true)) return;
+  if(cfg.get('Adblock')) AIORemover('noAdb',/adblock|AdbModel|AdblockReg|AntiAdblock|blockAdBlock|checkAdBlock|detectAnyAdb|detectAdBlock|justDetectAdb|FuckAdBlock|TestAdBlock|DisableDevtool|devtools/);
+  if(cfg.get('Anima')) StopAnima();
+  if(cfg.get('Prompt')){ ready().then(NoPrompts); new MutationObserver(NoPrompts).observe(document,{childList:true,subtree:true}); }
+  if(cfg.get('SameTab')) SameTab();
+  if(cfg.get('TimerFC')) BoostTimers(cfg.get('TDelay'));
+  if(cfg.get('BlockFC')) NoFocus();
+  if(cfg.get('RightFC')) EnableRCF();
+  if(cfg.get('BlockPop')) BlockPopup();
+}
+
 /* ============================ BASS ENGINE 1: early registrations ============================ */
 function bassEarly(){
   BP('gocmod.com',null,'urls'); BP('api.gplinks.com',null,'url'); BP('rfaucet.com',null,'linkAlias');
@@ -387,18 +416,9 @@ function bassEarly(){
   BP(/triggeredplay\.com/,()=>{ if(HREF.includes('#')){ const u=new URLSearchParams(location.hash.slice(1)).get('url'); if(u) redirect(DecodeBase64(u)); } });
   BP(/ouo\.io/,()=>{ if(BpParams.has('s')) redirect(HREF.includes('link.nevcoins.club')?'https://'+BpParams.getAll('s'):BpParams.getAll('s')); });
   BP(/linkbox\.to/,()=>Listener(o=>{ if(o.url.includes('api/file/detail?itemId')){ try{ redirect(JSON.parse(o.responseText).data.itemInfo.url); }catch{} } }));
-  BP(/.*/,()=>{
-    if(CloudPS(true,true,true)) return;
-    if(cfg.get('Adblock')) AIORemover('noAdb',/adblock|AdbModel|AdblockReg|AntiAdblock|blockAdBlock|checkAdBlock|detectAnyAdb|detectAdBlock|justDetectAdb|FuckAdBlock|TestAdBlock|DisableDevtool|devtools/);
-    if(cfg.get('Anima')) StopAnima();
-    if(cfg.get('Prompt')){ ready().then(NoPrompts); new MutationObserver(NoPrompts).observe(document,{childList:true,subtree:true}); }
-    if(cfg.get('SameTab')) SameTab();
-    if(cfg.get('TimerFC')) BoostTimers(cfg.get('TDelay'));
-    if(cfg.get('BlockFC')) NoFocus();
-    if(cfg.get('RightFC')) EnableRCF();
-    if(cfg.get('BlockPop')) BlockPopup();
-  });
   BP('(cryptowidgets|melodyspot|carsmania|cookinguide|tvseriescentral|cinemascene|hobbymania|plantsguide|furtnitureplanet|petsguide|gputrends|gamestopia|ountriesguide|carstopia|makeupguide|gadgetbuzz|coinsvalue|coinstrend|coinsrise|webfreetools|wanderjourney|languagefluency|giftmagic|bitwidgets|virtuous-tech|retrocove|vaultfind|geotides|renovatehub|playallgames|countriesguide).net|(freeoseocheck|insurancexguide|funplayarcade|origamiarthub|fitbodygenius|illustrationmaster|selfcareinsights|constructorspro|ecofriendlyz|virtualrealitieshub|wiki-topia|techiephone|brewmasterly|teknoasian|lifeprovy|chownest|mythnest|homesteadfeast|gizmoera|tastywhiz|speakzyo).com|(bubblix|dailytech-news).eu|(biit|carfocus).site|coinscap.info|insurancegold.in|wii.si',TrustMe);
+
+  if (PROBE) return;
 
   /* --- sl quick cases (www-safe, path-anchored, loop-safe) --- */
   (() => {
@@ -688,42 +708,41 @@ function bassExtra(){
   const fastRedirect=u=>{ state.finished=true; location.assign(u); };
   const clickEl=el=>{ if(el) el.click(); };
   const getParam=(u,p)=>new URLSearchParams(u).get(p);
-  const popupsToRedirects=()=>{ W.open=(u)=>{ if(u) location.href=u; return W; }; };
-  const afterDOMLoaded=cb=>ready().then(cb);
-  const afterWindowLoaded=cb=>{ if(document.readyState==='complete') cb(); else window.addEventListener('load',cb,{once:true}); };
-  const clickIfExists=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ clearInterval(id); clickEl(b); } },1000); };
-  const redirectIfExists=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.href&&isValidUrl(b.href)){ clearInterval(id); redirect(b.href); } },500); };
-  const clickIfExistsNonStop=sel=>{ setInterval(()=>{ const b=document.querySelector(sel+':not(.disabled)'); if(b) clickEl(b); },500); };
-  const redirectIfNotDisabled=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel+':not(.disabled)'); if(b&&b.href&&!b.href.includes('/undefined')&&!b.href.includes('javascript:')){ clearInterval(id); setTimeout(()=>redirect(b.href),500); } },500); };
-  const clickIfNotDisabled=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&!b.hasAttribute('disabled')&&!b.classList.contains('disabled')){ clearInterval(id); setTimeout(()=>clickEl(b),500); } },500); };
+  const popupsToRedirects=()=>{ mark(); W.open=(u)=>{ if(u) location.href=u; return W; }; };
+  const afterDOMLoaded=cb=>{ mark(); return ready().then(cb); };
+  const afterWindowLoaded=cb=>{ mark(); if(document.readyState==='complete') cb(); else window.addEventListener('load',cb,{once:true}); };
+  const clickIfExists=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ clearInterval(id); clickEl(b); } },1000); };
+  const redirectIfExists=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.href&&isValidUrl(b.href)){ clearInterval(id); redirect(b.href); } },500); };
+  const clickIfExistsNonStop=sel=>{ mark(); setInterval(()=>{ const b=document.querySelector(sel+':not(.disabled)'); if(b) clickEl(b); },500); };
+  const redirectIfNotDisabled=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel+':not(.disabled)'); if(b&&b.href&&!b.href.includes('/undefined')&&!b.href.includes('javascript:')){ clearInterval(id); setTimeout(()=>redirect(b.href),500); } },500); };
+  const clickIfNotDisabled=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&!b.hasAttribute('disabled')&&!b.classList.contains('disabled')){ clearInterval(id); setTimeout(()=>clickEl(b),500); } },500); };
   const checkVisible=el=>el!==null&&!!(el.offsetWidth||el.offsetHeight||el.getClientRects().length)&&(!el.getAttribute('style')||!el.getAttribute('style').includes('display:none'));
   const clickIfVisible=sel=>afterDOMLoaded(()=>{ const id=setInterval(()=>{ const el=document.querySelector(sel); if(checkVisible(el)){ clearInterval(id); el.click(); } },1000); });
-  const preventFocus=()=>{ try{ W.mouseleave=true; W.onmouseover=true; document.hasFocus=()=>true; Object.defineProperty(document,'webkitVisibilityState',{get:()=>'visible',configurable:true}); Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true}); Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); W.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true,true); document.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true,true); }catch{} };
-  const boostTimers=()=>{ const oi=W.setInterval, ot=W.setTimeout; W.setInterval=(f,d,...a)=>oi(f,d*0.02,...a); W.setTimeout=(f,d,...a)=>ot(f,d*0.02,...a); };
-  const checkRecaptcha=()=>W.grecaptcha&&W.grecaptcha.getResponse().length!==0;
-  const clickIfRecaptchaSolved=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&W.grecaptcha&&W.grecaptcha.getResponse().length!==0){ clearInterval(id); b.click(); } },1000); };
+  const preventFocus=()=>{ mark(); try{ W.mouseleave=true; W.onmouseover=true; document.hasFocus=()=>true; Object.defineProperty(document,'webkitVisibilityState',{get:()=>'visible',configurable:true}); Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true}); Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); W.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true,true); document.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true,true); }catch{} };
+  const boostTimers=()=>{ mark(); const oi=W.setInterval, ot=W.setTimeout; W.setInterval=(f,d,...a)=>oi(f,d*0.02,...a); W.setTimeout=(f,d,...a)=>ot(f,d*0.02,...a); };
+  const clickIfRecaptchaSolved=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&W.grecaptcha&&W.grecaptcha.getResponse().length!==0){ clearInterval(id); b.click(); } },1000); };
   const checkHCaptcha=()=>document.querySelector('.h-captcha')?(W.hcaptcha&&W.hcaptcha.getResponse().length!==0):true;
-  const clickIfHCaptchaSolved=sel=>{ const id=setInterval(()=>{ if(checkHCaptcha()){ const b=document.querySelector(sel); if(b){ clearInterval(id); b.click(); } } },1000); };
-  const openHCaptchaWhenVisible=()=>{ const id=setInterval(()=>{ const w=document.querySelector('iframe[src*="hcaptcha.com"]'); if(w&&w.offsetParent!==null){ clearInterval(id); W.hcaptcha?.execute?.(); } },500); };
+  const clickIfHCaptchaSolved=sel=>{ mark(); const id=setInterval(()=>{ if(checkHCaptcha()){ const b=document.querySelector(sel); if(b){ clearInterval(id); b.click(); } } },1000); };
+  const openHCaptchaWhenVisible=()=>{ mark(); const id=setInterval(()=>{ const w=document.querySelector('iframe[src*="hcaptcha.com"]'); if(w&&w.offsetParent!==null){ clearInterval(id); W.hcaptcha?.execute?.(); } },500); };
   const checkCloudflare=()=>(document.querySelector('.cf-turnstile')||document.querySelector('#captcha-turnstile'))?(W.turnstile&&W.turnstile.getResponse().length!==0):true;
-  const clickIfCloudflareSolved=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&checkCloudflare()){ clearInterval(id); b.click(); } },1000); };
-  const clickWithDelay=(sel,d)=>setTimeout(()=>clickEl(document.querySelector(sel)),d);
-  const clickIfCorrectText=(sel,txt)=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.innerText.includes(txt)){ clearInterval(id); setTimeout(()=>b.click(),500); } },500); };
-  const afterElementVisible=(sel,cb)=>{ const id=setInterval(()=>{ const el=document.querySelector(sel); if(el&&(el.style.display.includes('block')||!el.style.display.includes('none'))){ clearInterval(id); cb(); } },500); };
-  const modifyScript=(search,repl)=>{ const isRe=search instanceof RegExp; document.querySelectorAll('script').forEach(s=>{ if(isRe?search.test(s.innerText):s.innerText.includes(search)){ const txt=s.innerText; s.remove(); document.body.appendChild(Object.assign(document.createElement('script'),{text:txt.replace(isRe?search:new RegExp(search,'g'),repl)})); } }); };
+  const clickIfCloudflareSolved=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&checkCloudflare()){ clearInterval(id); b.click(); } },1000); };
+  const clickWithDelay=(sel,d)=>{ mark(); setTimeout(()=>clickEl(document.querySelector(sel)),d); };
+  const clickIfCorrectText=(sel,txt)=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.innerText.includes(txt)){ clearInterval(id); setTimeout(()=>b.click(),500); } },500); };
+  const afterElementVisible=(sel,cb)=>{ mark(); const id=setInterval(()=>{ const el=document.querySelector(sel); if(el&&(el.style.display.includes('block')||!el.style.display.includes('none'))){ clearInterval(id); cb(); } },500); };
+  const modifyScript=(search,repl)=>{ mark(); const isRe=search instanceof RegExp; document.querySelectorAll('script').forEach(s=>{ if(isRe?search.test(s.innerText):s.innerText.includes(search)){ const txt=s.innerText; s.remove(); document.body.appendChild(Object.assign(document.createElement('script'),{text:txt.replace(isRe?search:new RegExp(search,'g'),repl)})); } }); };
   const handleShamikcard=(sel,txt)=>afterDOMLoaded(()=>setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.textContent.includes(txt)&&txt!=='Get Link') setTimeout(()=>b.click(),500); },2000));
   const redirectOrClickEnabledDelay=sel=>afterDOMLoaded(()=>{ setInterval(()=>{ const b=document.querySelector(sel+':not(.disabled)'); if(b) setTimeout(()=>{ isValidUrl(b.href)?redirect(b.href):clickEl(b); },100); },500); });
-  const redirectToAnyLinkText=txt=>{ const id=setInterval(()=>{ document.querySelectorAll('a').forEach(a=>{ if(a.textContent.includes(txt)&&a.href){ clearInterval(id); redirect(a.href); } }); },500); };
+  const redirectToAnyLinkText=txt=>{ mark(); const id=setInterval(()=>{ document.querySelectorAll('a').forEach(a=>{ if(a.textContent.includes(txt)&&a.href){ clearInterval(id); redirect(a.href); } }); },500); };
   const extractOnclick=el=>el.getAttribute('onclick').match(/window\.open\('([^']+)'/)[1];
-  const redirectToOnclickIfExists=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ clearInterval(id); redirect(extractOnclick(b)); } },500); };
-  const redirectIfOnclickHasLink=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ const oc=b.getAttribute('onclick'); if(oc){ clearInterval(id); const m=oc.match(/window\.open\("([^"]+)",/); if(m) redirect(m[1]); } } },1000); };
+  const redirectToOnclickIfExists=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ clearInterval(id); redirect(extractOnclick(b)); } },500); };
+  const redirectIfOnclickHasLink=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ const oc=b.getAttribute('onclick'); if(oc){ clearInterval(id); const m=oc.match(/window\.open\("([^"]+)",/); if(m) redirect(m[1]); } } },1000); };
   const getSafelinkFromScripts=()=>{ for(const s of document.getElementsByTagName('script')){ const m=s.innerHTML.match(/(https?:\/\/[^'"]+safelink[^'"]+)/g); if(m) for(const x of m) if(x.includes(location.hostname)) return x; } };
   const caesar=s=>s.replace(/[a-zA-Z]/g,c=>{ const b=c<='Z'?65:97; return String.fromCharCode((c.charCodeAt(0)-b-13+26)%26+b); });
-  const clickIfVisible3=sel=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.offsetParent!==null){ clearInterval(id); clickEl(b); } },1000); };
-  const clickIfVisible4=(sel,txt)=>{ const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.style.display.includes('block')&&b.innerText.includes(txt)&&!b.hasAttribute('disabled')){ clearInterval(id); setTimeout(()=>b.click(),500); } },500); };
-  const clickIfVisible5=sel=>{ const id=setInterval(()=>{ const el=document.querySelector(sel); if(el&&el.style.display==='block'){ clearInterval(id); clickEl(el); } },500); };
-  const popupsForText=txt=>{ W.open=(u)=>{ if(u&&u.includes(txt)) location.assign(u); }; };
-  const clickAnyVisibleButtonNonStop=iv=>setInterval(()=>{ document.querySelectorAll('button').forEach(b=>{ if(b.offsetParent!==null) clickEl(b); }); },iv);
+  const clickIfVisible3=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.offsetParent!==null){ clearInterval(id); clickEl(b); } },1000); };
+  const clickIfVisible4=(sel,txt)=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.style.display.includes('block')&&b.innerText.includes(txt)&&!b.hasAttribute('disabled')){ clearInterval(id); setTimeout(()=>b.click(),500); } },500); };
+  const clickIfVisible5=sel=>{ mark(); const id=setInterval(()=>{ const el=document.querySelector(sel); if(el&&el.style.display==='block'){ clearInterval(id); clickEl(el); } },500); };
+  const popupsForText=txt=>{ mark(); W.open=(u)=>{ if(u&&u.includes(txt)) location.assign(u); }; };
+  const clickAnyVisibleButtonNonStop=iv=>{ mark(); setInterval(()=>{ document.querySelectorAll('button').forEach(b=>{ if(b.offsetParent!==null) clickEl(b); }); },iv); };
 
   /* --- URL-decode rules --- */
   if(/(mundopolo\.net|myfirstdollar\.net|adsense\.tupaste\.top|acorta2\.com|web\.admoneyclick\.net|acortaphd\.live|onlypc\.net|link\.manudatos\.com)/.test(url)&&url.includes('#!')) redirect(decodeURIComponent(atob(atob(atob(url.split('#!')[1])))));
@@ -921,7 +940,7 @@ function bassExtra(){
   if(/owoanime\.com/.test(url)) afterWindowLoaded(()=>{ W.countdown=0; W.showPopup?.(); clickIfVisible3('#pro-continue'); clickIfVisible3('#pro-btn'); });
   if(/importantclass\.com/.test(url)) afterDOMLoaded(()=>{ W.countdown=0; W.showPopup?.(); clickIfVisible3('#my-btn'); clickIfVisible3('#my-btn2'); });
   if(/keedabankingnews\.com/.test(url)) afterWindowLoaded(()=>{ W.count=0; clickIfExists('#tp-snp2'); });
-  if(/pxanimeurdu\.com/.test(url)){ if(!RSCookie('read','pxcheck')) RSCookie('set','pxcheck','aTBvaGg4a1dFMzNwcUM1aWtTaVprUT09'); }
+  if(/pxanimeurdu\.com/.test(url)){ mark(); if(!RSCookie('read','pxcheck')) RSCookie('set','pxcheck','aTBvaGg4a1dFMzNwcUM1aWtTaVprUT09'); }
   if(/pxanimeurdu\.com\/redirect\/main\.php\?url=/.test(url)) afterDOMLoaded(()=>redirectIfExists('.px-effect-btn'));
   if(/(newshuta|5ghindi|gujaratalert|mahitimanch|gujmitra)\.in|(indiamaja|thespotifypremium)\.com|mtmanagers\.pro/.test(url)) afterDOMLoaded(()=>{ W.count=0; clickIfExists('#tp98'); clickIfExists('#btn6'); clickIfNotDisabled('#gtelinkbtn'); });
   if(/hypershort\.com/.test(url)) afterDOMLoaded(()=>{ clickIfExists('#generatelink'); redirectIfExists('#gettinglink'); });
@@ -983,22 +1002,23 @@ function konfBlock(){
   const isGo2=u=>{ try{ const x=new URL(u); return x.hostname==='go2.pics'&&x.pathname==='/go2'; }catch{ return false; } };
   const unGo2=u=>{ try{ return b64(new URL(u).searchParams.get('id')); }catch{ return null; } };
   const go2Chain=start=>{ let cur=start; for(let i=0;i<8;i++){ const d=unGo2(cur); if(!d) break; if(isGo2(d)){ cur=d; continue; } redirect(d); return; } };
-  if(HOST==='psa.wf'&&location.pathname.startsWith('/goto/')){ const real=W.setTimeout; W.setTimeout=(fn,_d,...a)=>real(fn,0,...a); const jump=()=>{ const f=document.forms?.redirect; if(f){ try{ f.submit(); }catch{} return true; } return false; }; if(!jump()){ document.addEventListener('DOMContentLoaded',jump,{once:true}); window.addEventListener('load',jump,{once:true}); } return; }
-  if(HOST==='go2.pics'&&location.pathname==='/go2'){ const d=unGo2(HREF); if(d) isGo2(d)?go2Chain(d):redirect(d); return; }
-  if(/cashgrowth\.online|starkroboticsfrc\.com/.test(HOST)){ hookFetch('/api/session/',d=>{ if(d.redirect) redirect(d.redirect); else if(d.data?.finalRedirect) redirect(d.data.finalRedirect); }); setInterval(()=>bp('#delete-session-btn')?.click(),500); return; }
-  if(/ravellawfirm\.com/.test(HOST)){ ready().then(()=>{ let n=0; const id=setInterval(()=>{ n++; let dest=null; for(const i of bp('astro-island',true)){ const m=(i.getAttribute('props')||'').match(/"finalDestination":\[\d+,"([^"]+)"\]/); if(m){ dest=m[1]; break; } } if(!dest&&n<50) return; clearInterval(id); if(dest) isGo2(dest)?go2Chain(dest):redirect(dest); },100); }); return; }
-  if(/themezon\.net/.test(HOST)){ ready().then(()=>{ const id=setInterval(()=>{ const v=bp('input[name="newwpsafelink"]'), n=bp('#nextPage a'); if(v){ clearInterval(id); const f=document.createElement('form'); f.method='POST'; f.action='/?redirect_to=random'; const h=document.createElement('input'); h.type='hidden'; h.name='newwpsafelink'; h.value=v.value; f.appendChild(h); document.body.appendChild(f); f.submit(); } else if(n){ clearInterval(id); redirect(n.href); } },500); }); return; }
-  if(/mrproblogger\.com/.test(HOST)){ Listener(o=>{ if(o.url.includes('/links/go')){ try{ const r=JSON.parse(o.responseText); if(r.url) redirect(r.url); }catch{} } }); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('a.get-link, #btn-get-link, #get-link-btn, button#go-submit'); if(b&&b.offsetParent&&!b.disabled){ b.click(); clearInterval(id); } },1000); }); return; }
-  if(/fc-lc|fc\.lc|jobzhub/.test(HOST)){ ready().then(()=>{ const id=setInterval(()=>{ const b=bp('#invisibleCaptchaShortlink'), c=bp('textarea[name$="captcha-response"]'); if(b&&c){ if(c.value.length>10){ clearInterval(id); b.disabled=false; b.click(); } return; } const m=document.documentElement.innerHTML.match(/REDIRECT_URL\s*=\s*"([^"]+)"/); if(m){ clearInterval(id); redirect(m[1]); return; } const f=bp('input[name="fdata"]'); if(f){ clearInterval(id); fetch('?start_countdown=1').then(r=>r.json()).then(d=>{ f.value=d.rand; f.closest('form').submit(); }); return; } const f12=bp('#form12'); if(f12){ clearInterval(id); fetch('https://fc.lc/links/go',{method:'POST',body:new FormData(f12)}).then(r=>r.json()).then(d=>d.url&&redirect(d.url)); } },500); }); return; }
-  if(/tpi\.li|oii\.la/.test(HOST)){ ready().then(()=>{ const id=setInterval(()=>{ const m=document.documentElement.innerHTML.match(/aHR0c[a-zA-Z0-9+/=]+/); if(m){ const d=atob(m[0]); if(d.includes('http')&&!d.includes(HOST)){ clearInterval(id); redirect(d); return; } } const c=bp('input[name="cf-turnstile-response"]'), b=bp('#continue, button[type="submit"]'); if(c?.value&&b){ clearInterval(id); b.click(); } },500); }); return; }
-  if(/bitcotrade\.net|mobiend\.com|adurl\.io/.test(HOST)){ Listener(o=>{ if(o.url.includes('/links/go')){ try{ const r=JSON.parse(o.responseText); if(r.url) redirect(r.url); }catch{} } }); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('#go_d'); if(b?.href?.startsWith('http')){ clearInterval(id); redirect(b.href); } },500); }); return; }
-  if(/uiil\.ink/.test(HOST)){ W.open=()=>{}; ready().then(()=>{ const id=setInterval(()=>{ const c=bp('input[name="cf-turnstile-response"]'), b=bp('#invisibleCaptchaShortlink'); if(c?.value&&b&&!b.disabled) b.click(); const f=bp('#go-link'), s=bp('#go-submit'); if(f&&s&&s.offsetParent&&!s.disabled){ clearInterval(id); f.submit(); } const l=bp('a.get-link, #get-link'); if(l?.href?.startsWith('http')){ clearInterval(id); redirect(l.href); } },1000); }); return; }
-  if(HOST==='get-to.link'){ ready().then(()=>{ const id=setInterval(()=>{ const b=bp('a.btn.btn-primary, a.btn.btn-secondary, a.get-link'); if(b?.href?.startsWith('http')){ clearInterval(id); redirect(b.href); } },500); }); return; }
+  if(HOST==='psa.wf'&&location.pathname.startsWith('/goto/')){ mark(); const real=W.setTimeout; W.setTimeout=(fn,_d,...a)=>real(fn,0,...a); const jump=()=>{ const f=document.forms?.redirect; if(f){ try{ f.submit(); }catch{} return true; } return false; }; if(!jump()){ document.addEventListener('DOMContentLoaded',jump,{once:true}); window.addEventListener('load',jump,{once:true}); } return; }
+  if(HOST==='go2.pics'&&location.pathname==='/go2'){ mark(); const d=unGo2(HREF); if(d) isGo2(d)?go2Chain(d):redirect(d); return; }
+  if(/cashgrowth\.online|starkroboticsfrc\.com/.test(HOST)){ mark(); hookFetch('/api/session/',d=>{ if(d.redirect) redirect(d.redirect); else if(d.data?.finalRedirect) redirect(d.data.finalRedirect); }); setInterval(()=>bp('#delete-session-btn')?.click(),500); return; }
+  if(/ravellawfirm\.com/.test(HOST)){ mark(); ready().then(()=>{ let n=0; const id=setInterval(()=>{ n++; let dest=null; for(const i of bp('astro-island',true)){ const m=(i.getAttribute('props')||'').match(/"finalDestination":\[\d+,"([^"]+)"\]/); if(m){ dest=m[1]; break; } } if(!dest&&n<50) return; clearInterval(id); if(dest) isGo2(dest)?go2Chain(dest):redirect(dest); },100); }); return; }
+  if(/themezon\.net/.test(HOST)){ mark(); ready().then(()=>{ const id=setInterval(()=>{ const v=bp('input[name="newwpsafelink"]'), n=bp('#nextPage a'); if(v){ clearInterval(id); const f=document.createElement('form'); f.method='POST'; f.action='/?redirect_to=random'; const h=document.createElement('input'); h.type='hidden'; h.name='newwpsafelink'; h.value=v.value; f.appendChild(h); document.body.appendChild(f); f.submit(); } else if(n){ clearInterval(id); redirect(n.href); } },500); }); return; }
+  if(/mrproblogger\.com/.test(HOST)){ mark(); Listener(o=>{ if(o.url.includes('/links/go')){ try{ const r=JSON.parse(o.responseText); if(r.url) redirect(r.url); }catch{} } }); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('a.get-link, #btn-get-link, #get-link-btn, button#go-submit'); if(b&&b.offsetParent&&!b.disabled){ b.click(); clearInterval(id); } },1000); }); return; }
+  if(/fc-lc|fc\.lc|jobzhub/.test(HOST)){ mark(); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('#invisibleCaptchaShortlink'), c=bp('textarea[name$="captcha-response"]'); if(b&&c){ if(c.value.length>10){ clearInterval(id); b.disabled=false; b.click(); } return; } const m=document.documentElement.innerHTML.match(/REDIRECT_URL\s*=\s*"([^"]+)"/); if(m){ clearInterval(id); redirect(m[1]); return; } const f=bp('input[name="fdata"]'); if(f){ clearInterval(id); fetch('?start_countdown=1').then(r=>r.json()).then(d=>{ f.value=d.rand; f.closest('form').submit(); }); return; } const f12=bp('#form12'); if(f12){ clearInterval(id); fetch('https://fc.lc/links/go',{method:'POST',body:new FormData(f12)}).then(r=>r.json()).then(d=>d.url&&redirect(d.url)); } },500); }); return; }
+  if(/tpi\.li|oii\.la/.test(HOST)){ mark(); ready().then(()=>{ const id=setInterval(()=>{ const m=document.documentElement.innerHTML.match(/aHR0c[a-zA-Z0-9+/=]+/); if(m){ const d=atob(m[0]); if(d.includes('http')&&!d.includes(HOST)){ clearInterval(id); redirect(d); return; } } const c=bp('input[name="cf-turnstile-response"]'), b=bp('#continue, button[type="submit"]'); if(c?.value&&b){ clearInterval(id); b.click(); } },500); }); return; }
+  if(/bitcotrade\.net|mobiend\.com|adurl\.io/.test(HOST)){ mark(); Listener(o=>{ if(o.url.includes('/links/go')){ try{ const r=JSON.parse(o.responseText); if(r.url) redirect(r.url); }catch{} } }); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('#go_d'); if(b?.href?.startsWith('http')){ clearInterval(id); redirect(b.href); } },500); }); return; }
+  if(/uiil\.ink/.test(HOST)){ mark(); W.open=()=>{}; ready().then(()=>{ const id=setInterval(()=>{ const c=bp('input[name="cf-turnstile-response"]'), b=bp('#invisibleCaptchaShortlink'); if(c?.value&&b&&!b.disabled) b.click(); const f=bp('#go-link'), s=bp('#go-submit'); if(f&&s&&s.offsetParent&&!s.disabled){ clearInterval(id); f.submit(); } const l=bp('a.get-link, #get-link'); if(l?.href?.startsWith('http')){ clearInterval(id); redirect(l.href); } },1000); }); return; }
+  if(HOST==='get-to.link'){ mark(); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('a.btn.btn-primary, a.btn.btn-secondary, a.get-link'); if(b?.href?.startsWith('http')){ clearInterval(id); redirect(b.href); } },500); }); return; }
 }
 
 /* ============================ standalone BASS modules ============================ */
 function acortalink(){
   if(!/acortalink\.(me|net)/.test(HREF)) return;
+  mark();
   window.addEventListener('load',()=>{ W.open=(u)=>{ if(u) location.href=u; return W; }; bp('#contador')?.click(); });
   window.addEventListener('message',e=>{ if(e?.data?.includes?.('__done__')&&e.data.length<9) Object.defineProperty(e,'source',{value:''}); },true);
   const o=new MutationObserver(()=>{ if(bp('a.button#contador')){ o.disconnect(); setTimeout(()=>postMessage('__done__'),100); } });
@@ -1006,11 +1026,13 @@ function acortalink(){
 }
 function bstlar(){
   if(!/bstlar\.com/.test(HREF)) return;
+  mark();
   const getCookie=n=>{ const v='; '+document.cookie; const p=v.split('; '+n+'='); if(p.length===2) return p.pop().split(';').shift(); };
   Listener(o=>{ try{ if(!o.responseText?.includes('tasks')) return; const r=JSON.parse(o.responseText); const xsrf=getCookie('XSRF-TOKEN'); fetch('https://bstlar.com/api/link-completed',{method:'POST',headers:{'Content-Type':'application/json','x-xsrf-token':xsrf},body:JSON.stringify({link_id:r.link.id})}).then(r=>r.status===200?r.text():null).then(u=>{ if(u) redirect(u); }); }catch{} });
 }
 function megaEnlace(){
   if(!/(mega-enlace|acortados)\.com|tulink\.org/.test(HREF)) return;
+  mark();
   const e=c=>{
     const o=new XMLHttpRequest(); o.open('POST','/check.php',true); o.setRequestHeader('Content-type','application/x-www-form-urlencoded'); o.send('a');
     const t=atob(W.ext_site).replace(/[a-z]/gi,x=>String.fromCharCode(x.charCodeAt(0)+(x.toLowerCase()<='m'?13:-13)));
@@ -1038,6 +1060,7 @@ function megaEnlace(){
 function rinku(){
   const re=/(actualpost|americanstylo|beautifulfashionnailart|dadinthemaking|glowandglamcorner|listofthis|lobirtech|travelperi|vepiv|seydisehirmansethaber|turkiyertg|tophotelsukraine|balatroltd|tenorminiuk|icryptowin|chronoat|ecoinfotec|bcsclass|mainitbd|newselab|dizok|uzaay|tophistoryview|9sblog|ubnem|techavash|6harfli|professionaley|playghub|apkvmod|apkallworld|techoflix|toplistee|games2mobile|nivtu|bflig|jplna|bilgilendirici|zoninews|smoplay|m-womenstyle|bnirfinance|fuyde|infoguidebd|worthtester|4kphotoediting|befinja|djbassking|telefonzilsesi|csyildizi|verli|thejessiek|fabriksite|mealold|nameortho|ebanglapro|gyoblog|zulgame|arabe-tech|mclox|anlikgb|yogatrick|barlianta|desimonthdate|jobpagol|cararabic|esladvice)\.com|(makego|sakazi|momge|englishgrammarpro|arab-plus)\.net|askerlikforum\.com\.tr|misterio\.ro|(forp|bevery|fanuze|twogamehup|muskokay|zingif)\.xyz|gamcabd\.org|gamerking\.shop|nidbd\.me|postalcode\.com\.pk|teknoventure|stellar\.|echo\.|halo\./;
   if(!re.test(HREF)) return;
+  mark();
   ready().then(()=>{
     if(!HREF.includes('/posts/')) return;
     if(![...document.querySelectorAll('style')].some(s=>s.textContent.includes('card-container'))) return;
@@ -1050,6 +1073,7 @@ function rinku(){
 }
 function pasterSo(){
   if(!/^https:\/\/paster\.so\/\w+/.test(HREF)) return;
+  mark();
   const excluded=['paster.so','google.com','cloudflareinsights.com','wikipedia.com','w3.org','hcaptcha.com','gstatic.com'];
   window.addEventListener('load',()=>{
     const urls=[...new Set((document.documentElement.outerHTML.match(/(?:https?|ftp):\/\/[^\s/$.?#].[^\s"]+/g)||[]).map(u=>u.split('\\')[0]))].filter(u=>!excluded.some(d=>u.includes(d)));
@@ -1061,6 +1085,7 @@ function pasterSo(){
 function profitsfly(){
   const re=/^https:\/\/(.*\.|)(playonpc\.online|(quins|megahosting)\.us|(tradeshowrating|historyofyesterday|retrotechreborn|insurelean|ecosolardigest|finance240|2wheelslife|ngebike)\.com|gally\.shop|(qanin|ivnlnews|jobvox|gfcg)\.xyz|evegor\.net|freeat30\.org|droplink\.co)\//;
   if(!re.test(HREF)) return;
+  mark();
   const onLoad=()=>{ if(document.title==='Shortened link (Waiting)'&&!HREF.includes('continue=true')) location.href=HREF+'&continue=true'; let reloading=false; setInterval(()=>{ if(/Less than.+passed between actions.+try again/.test(document.body.textContent)&&!reloading){ reloading=true; location.reload(); } },1000); };
   if(document.readyState==='complete') onLoad(); else window.addEventListener('load',onLoad);
   const openHC=()=>{ const id=setInterval(()=>{ const w=document.querySelector('iframe[src*="hcaptcha.com"]'); if(w&&w.offsetParent!==null){ clearInterval(id); W.hcaptcha?.execute?.(); } },500); };
@@ -1079,6 +1104,7 @@ function profitsfly(){
 }
 function soractrl(){
   if(!/quickeemail\.com/.test(HREF)) return;
+  mark();
   const fake={isTrusted:true,originalEvent:{isTrusted:true}};
   const id=setInterval(()=>{
     if(typeof W.jQuery!=='undefined'){
@@ -1094,6 +1120,7 @@ function soractrl(){
 }
 function adbResult(){
   if(!/^(bypass\.city|adbypass\.org)$/.test(HOST)||!location.pathname.startsWith('/bypass')) return;
+  mark();
   ready().then(()=>{ const id=setInterval(()=>{ const p=document.evaluate('/html/body/div[1]/main/div/main/div[1]/div/div[2]/div/p',document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue; if(p?.innerText.includes('The resolved url is: ')){ const u=p.innerText.split('The resolved url is: ')[1].trim(); if(u&&!u.endsWith('...')){ const a=document.createElement('a'); a.href=/^https?:/.test(u)?u:'https://'+u; a.textContent='The resolved url is: '+u; a.style.cssText='color:#3366CC;display:block'; p.innerHTML=''; p.appendChild(a); } clearInterval(id); } },2000); });
 }
 
@@ -1109,7 +1136,6 @@ function evBox(id){ let d=document.getElementById(id); if(!d){ d=document.create
 function solveTurnstile(action){ return new Promise(res=>{ if(!document.getElementById('mlb-ts')){ const s=document.createElement('script'); s.id='mlb-ts'; s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async=true; document.head.appendChild(s); } const box=evBox('mlb-ts-box'); const id=setInterval(()=>{ if(typeof W.turnstile==='undefined') return; clearInterval(id); const o={sitekey:'0x4AAAAAAAJoXhmMXwq7jgK9',theme:'dark',callback:t=>{ box.remove(); res(t); }}; if(action) o.action=action; W.turnstile.render(box,o); },100); }); }
 function solveHCaptcha(){ return new Promise((res,rej)=>{ if(!document.getElementById('mlb-hc')){ const s=document.createElement('script'); s.id='mlb-hc'; s.src='https://js.hcaptcha.com/1/api.js?render=explicit&recaptchacompat=on'; s.async=true; s.onerror=()=>rej(new Error('hcaptcha load failed')); document.head.appendChild(s); } const box=evBox('mlb-hc-box'); const id=setInterval(()=>{ if(typeof W.hcaptcha==='undefined'||typeof W.hcaptcha.render!=='function') return; clearInterval(id); try{ W.hcaptcha.render(box,{sitekey:'74184788-498a-4910-ba14-be9c2acc3f98',theme:'dark',callback:t=>{ box.remove(); res(t); },'error-callback':e=>{ box.remove(); rej(new Error(String(e))); }}); }catch(e){ box.remove(); rej(e); } },100); }); }
 
-/* --- own-account work.ink login (manual 2FA branch; no temp-email provisioning) --- */
 function evPrompt({label, notice, placeholder, buttonLabel, type}){
   return new Promise(resolve => {
     const box = evBox('mlb-login-box');
@@ -1388,6 +1414,7 @@ async function evadeLootlabs(){
 function evadeSnipe(){
   if(!/red-square\.space|kys\.linkvertise\.lol|red-square-fallback\.luarmor\.lol/.test(HOST)) return;
   if(location.pathname==='/taskCompleted') return;
+  mark();
   const isTarget=t=>t&&t.tagName==='IFRAME'&&/z-index\s*:\s*2\s*;/i.test(t.getAttribute('style')||'');
   let target=null;
   const find=()=>{ for(const f of document.getElementsByTagName('iframe')) if(isTarget(f)){ target=f; return; } };
@@ -1425,10 +1452,9 @@ const EVADE_MAP=[
 ];
 const VIP_RE=/mega-guy\.com|loot-?link|lootlinks|lootdest|lootlabs|links-loot|linksloot|best-links\.org|direct-links?\.(net|org)|link-target\.(net|org)|link-hub\.net|drlinker\.com|megalnk\.com|linkvertise\.com|link-center\.net|adfoc\.us|boost\.ink|cuty\.io|cety\.app|mboost\.me|bst\.gg|booo\.st|mendationforc\.info|paster\.(so|gg)|rekonise\.com|social-unlock\.com|socialwolvez\.com|sub2get\.com|sub2unlock|sub4unlock|subfinal\.com|unlocknow\.net|v\.gd|ytsubme\.com|esohasl\.net|rbscripts\.net|megavip\.store|vip-linknetwork\.com|loot-labs\.com/i;
 const ADB_RE=/^(bit\.ly|tinyurl\.com|is\.gd|v\.gd|rebrand\.ly|shorte\.st|sub1s\.com|tinylink\.onl|link2unlock\.com|app\.link2unlock\.com|linkunlocker\.com|lockr\.to|bstlar\.com|empebau\.eu|pastelink\.net|rentry\.(co|xyz)|justpaste\.it|controlc\.com|privatebin\.[a-z.]+|pastebin\.com|gist\.github\.com|telegra\.ph|anotepad\.com)$/i;
+
 async function boot(){
   if(BpParams.has('redirect')&&(document.referrer.includes('bypass.vip')||/userscript\.html/.test(HREF))){ vipReturn(); return; }
-  adbResult();
-  evadeSnipe();
 
   if(HOST==='work.ink' && cfg.get('pendingWorkinkLogin')){
     cfg.set('pendingWorkinkLogin', false);
@@ -1437,9 +1463,25 @@ async function boot(){
     return;
   }
 
-  if(TOP){ megaEnlace(); rinku(); pasterSo(); profitsfly(); soractrl(); acortalink(); bstlar(); konfBlock(); bassExtra(); }
-
   const ev=EVADE_MAP.find(e=>e.re.test(HOST));
+
+  /* --- STRICT GATE: probe the BASS registry, then let self-gating modules mark --- */
+  PROBE = true; probeHit = false;
+  try{ bassEarly(); bassDom(); }catch(e){ log('probe',e.message); }
+  PROBE = false;
+
+  if(TOP){
+    adbResult();
+    megaEnlace(); rinku(); pasterSo(); profitsfly(); soractrl(); acortalink(); bstlar(); konfBlock(); bassExtra();
+  }
+  evadeSnipe();
+
+  const listed = probeHit || !!ev || state.tier !== 0 || state.finished ||
+                 MODULE_RE.test(HOST) || (REMOTE() && (VIP_RE.test(HOST) || ADB_RE.test(HOST)));
+  if(!listed){ uiRoot?.remove(); return; }   // unlisted site: no hooks, no UI, no timers
+
+  applyGlobalFeatures();
+
   if(ev&&ev.primary){
     if(ev.applicable && !ev.applicable()) return;
     state.tier=2; state.engine=ev.name; uiStatus(ev.name+'…');
@@ -1466,9 +1508,7 @@ async function boot(){
   }
   if(REMOTE()&&(VIP_RE.test(HOST)||ADB_RE.test(HOST))){ state.tier=3; VIP_RE.test(HOST)?vipBypass():adbypass(); return; }
 
-  // Unlisted sites: do nothing. Heuristic engine removed.
   uiRoot?.remove();
-  return;
 }
 
 /* ============================ menu ============================ */
