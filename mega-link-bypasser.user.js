@@ -1,18 +1,12 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.9
-// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account work.ink login; local LootLabs/lockr/rekonise; optional bypass.vip fallback. Strict host gating.
+// @version      0.9.1
+// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account login; local LootLabs/lockr/rekonise; optional bypass.vip fallback. Allowlist-only gating — no denylist.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicense
 // @homepageURL  https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
 // @match        *://*/*
-// @exclude      /^(https?:\/\/)([^/]+\.)?(youtube|googlevideo|ytimg|qwen|qwenlm|cloudflare|github|gitlab|aliyun|reddit|bing|yahoo|microsoft|apple|whatsapp|amazon|ebay|paypal|payoneer|skrill|stripe|stripecdn|tipalti|wise|discord|tokopedia|taobao|taboola|aliexpress|netflix|citigroup|spotify|bankofamerica|hsbc|blogger|atlassian|pinterest|twitter|x|live|linkedin|fastbull|tradingview|deepseek|chatgpt|openai|grok|bilibili|indodax|bmcdn6|fbsbx|googlesyndication|amazon-adsystem|pubmatic|gstatic)\.(com|org|net|me|ai|co|tv|be)\//
-// @exclude      /^(https?:\/\/)([^/]+\.)?(greasyfork|openuserjs|telegram|wikipedia|lichess|codeberg|stackoverflow|anthropic|claude)\.(org|com|ai)\//
-// @exclude      /^https?:\/\/([^/]+\.)?(edu|gov)(\.[a-z]{2})?\//
-// @exclude      /^https?:\/\/(accounts|studio|mail|drive|docs|gemini|bard)\.google\.com\//
-// @exclude      /^https?:\/\/(chat|api|platform|auth)\.(qwen|qwenlm|openai|anthropic)\.(ai|com)\//
-// @exclude      /^https?:\/\/(facebook|instagram|tiktok)\.com\/(?!(flx\/warn|linkshim|link\/v2))/
 // @run-at       document-start
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -39,7 +33,7 @@
 
 (() => {
 'use strict';
-const VERSION = '0.9';
+const VERSION = '0.9.1';
 const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
 const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
 const HREF = location.href;
@@ -47,11 +41,7 @@ const BpParams = new URLSearchParams(location.search);
 const state = { finished: false, tier: 0, engine: '' };
 const TOP = window.self === window.top;
 
-/* ============================ HARD HOST GATE ============================ */
-const BLOCKED_HOSTS = /(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|qwen\.ai|qwenlm\.ai|tongyi\.aliyun\.com|chatgpt\.com|openai\.com|anthropic\.com|claude\.ai|cloudflare\.com|github\.com|gitlab\.com|aliyun\.com|reddit\.com|bing\.com|yahoo\.com|microsoft\.com|apple\.com|whatsapp\.com|amazon\.com|ebay\.com|paypal\.com|payoneer\.com|skrill\.com|stripe\.com|tipalti\.com|wise\.com|discord\.com|tokopedia\.com|taobao\.com|taboola\.com|aliexpress\.com|netflix\.com|citigroup\.com|spotify\.com|bankofamerica\.com|hsbc\.com|blogger\.com|atlassian\.com|pinterest\.com|twitter\.com|x\.com|live\.com|linkedin\.com|tradingview\.com|deepseek\.com|grok\.com|bilibili\.com|indodax\.com|fbsbx\.com|googlesyndication\.com|amazon-adsystem\.com|pubmatic\.com|gstatic\.com|greasyfork\.org|openuserjs\.org|telegram\.org|wikipedia\.org|lichess\.org|codeberg\.org|stackoverflow\.com|facebook\.com|instagram\.com|tiktok\.com)$/i;
-if (BLOCKED_HOSTS.test(HOST)) return;
-if (/(^|\.)google\.[a-z.]{2,6}$/.test(HOST) && location.pathname !== '/url') return;
-if (/\.(edu|gov)(\.[a-z]{2})?$/.test(HOST)) return;
+/* frame scope only — BASS is top-frame, Evade needs its own frames */
 if (!TOP && !/red-square\.space|kys\.linkvertise\.lol|red-square-fallback\.luarmor\.lol|lootdest\.org|loot-link\.com|loot-links\.com|links\.lootlabs\.gg|ultra-links\.net|lootboost\.net|fast-links\.org/i.test(HOST)) return;
 
 const MODULE_RE = /^(psa\.wf|go2\.pics|cashgrowth\.online|starkroboticsfrc\.com|ravellawfirm\.com|themezon\.net|mrproblogger\.com|fc-lc\.xyz|fc\.lc|jobzhub\.store|tpi\.li|oii\.la|bitcotrade\.net|mobiend\.com|adurl\.io|uiil\.ink|get-to\.link|acortalink\.(me|net)|bstlar\.com|(mega-enlace|acortados)\.com|tulink\.org|quickeemail\.com|paster\.so|go\.paylinks\.cloud|multiup\.(io|org|eu)|social-unlock\.com|pixeldrain\.com|shrs\.link|shareus\.io|gamezigg\.com)$/i;
@@ -337,7 +327,7 @@ function extractFlexibleUrl(dataString){
   return out;
 }
 
-/* ---- probe-aware router: records a match without executing handlers ---- */
+/* ---- probe-aware router ---- */
 let PROBE = false, probeHit = false;
 function BP(match,exclude,data,url='',blog=false,all=false){
   if(CloudPS()) return;
@@ -406,15 +396,15 @@ function bassEarly(){
   BP('(inshort|youlinks|adrinolinks).in|(linkcents|nitro-link).com|clk.sh',null,'url+2');
   BP('thepragatishilclasses.com',null,'url','https://thepragatishilclasses.com/?adlinkfly=');
   BP(/blog\.klublog\.com/,()=>{ if(BpParams.has('safe')) redirect(atob(BpParams.get('safe'))); });
-  BP(/t\.me/,()=>{ if(BpParams.has('url')) redirect(decodeURIComponent(BpParams.get('url'))); });
+  BP(/(^|\.)t\.me$/,()=>{ if(BpParams.has('url')) redirect(decodeURIComponent(BpParams.get('url'))); });
   BP(/dutchycorp\.space/,()=>{ if(BpParams.has('code')) redirect(BpParams.getAll('code')+'?verif=0'); });
   BP(/financedoze\.com/,()=>{ if(BpParams.has('id')) redirect('https://www.google.com/url?q=https://financedoze.com'); });
-  BP(/vk\.com/,()=>{ if(BpParams.has('to')&&HREF.includes('/away.php')) redirect(decodeURIComponent(BpParams.get('to'))); });
+  BP(/(^|\.)vk\.com$/,()=>{ if(BpParams.has('to')&&HREF.includes('/away.php')) redirect(decodeURIComponent(BpParams.get('to'))); });
   BP(/shortfaster\.net/,()=>localStorage.setItem('lastRedirectTime_site1',String(Date.now()-12e4)));
   BP(/(g34new|dlgamingvn|v34down|phimsubmoi|almontsf)\.com|(nashib|timbertales)\.xyz/,()=>waitForElm('#wpsafegenerate > #wpsafe-link > a[href]',a=>redirect(a.href)));
   BP(/earnbee\.xyz|zippynest\.online|getunic\.info/,()=>localStorage.setItem('earnbee_visit_data',JSON.stringify({firstUrl:HREF,timestamp:Date.now()-18e4})));
   BP(/triggeredplay\.com/,()=>{ if(HREF.includes('#')){ const u=new URLSearchParams(location.hash.slice(1)).get('url'); if(u) redirect(DecodeBase64(u)); } });
-  BP(/ouo\.io/,()=>{ if(BpParams.has('s')) redirect(HREF.includes('link.nevcoins.club')?'https://'+BpParams.getAll('s'):BpParams.getAll('s')); });
+  BP(/(^|\.)ouo\.io$/,()=>{ if(BpParams.has('s')) redirect(HREF.includes('link.nevcoins.club')?'https://'+BpParams.getAll('s'):BpParams.getAll('s')); });
   BP(/linkbox\.to/,()=>Listener(o=>{ if(o.url.includes('api/file/detail?itemId')){ try{ redirect(JSON.parse(o.responseText).data.itemInfo.url); }catch{} } }));
   BP('(cryptowidgets|melodyspot|carsmania|cookinguide|tvseriescentral|cinemascene|hobbymania|plantsguide|furtnitureplanet|petsguide|gputrends|gamestopia|ountriesguide|carstopia|makeupguide|gadgetbuzz|coinsvalue|coinstrend|coinsrise|webfreetools|wanderjourney|languagefluency|giftmagic|bitwidgets|virtuous-tech|retrocove|vaultfind|geotides|renovatehub|playallgames|countriesguide).net|(freeoseocheck|insurancexguide|funplayarcade|origamiarthub|fitbodygenius|illustrationmaster|selfcareinsights|constructorspro|ecofriendlyz|virtualrealitieshub|wiki-topia|techiephone|brewmasterly|teknoasian|lifeprovy|chownest|mythnest|homesteadfeast|gizmoera|tastywhiz|speakzyo).com|(bubblix|dailytech-news).eu|(biit|carfocus).site|coinscap.info|insurancegold.in|wii.si',TrustMe);
 
@@ -522,7 +512,7 @@ function bassDom(){
   BP(/cutnet\.net|(cutyion|cutynow|cuttlinks|cuttty)\.com|(exego|cety)\.app|(jixo|jizo|gamco)\.online/,()=>{ ReadytoClick('#submit-button:not([disabled])',0); CaptchaDone(()=>DoIfExists('#submit-button:not([disabled])')); });
   BP(/xonnews\.net|toilaquantri\.com|share4u\.men|camnangvay\.com/,()=>waitForElm('div#traffic_result a',a=>redirect(a.href)));
   BP(/4fnet\.org/,()=>{ if(HREF.includes('/goto')) redirect(atob(HREF.split('/').slice(-1))); });
-  BP(/oxy\./,()=>{ if(elementExists('#divdownload')) redirect(bp('.ocdsf233').getAttribute('data-source_url')); });
+  BP(/^oxy\./,()=>{ if(elementExists('#divdownload')) redirect(bp('.ocdsf233').getAttribute('data-source_url')); });
   BP(/alorra\.com/,()=>CheckVisibility('.ast-post-format- > button',()=>DoIfExists('.single-layout-1.ast-post-format- > button')));
   BP(/largestpanel\.in|(djremixganna|financebolo|emubliss)\.com|(earnme|usanewstoday)\.club|earningtime\.in/,()=>DoIfExists('#tp-snp2',1));
   BP(/adoc\.pub/,()=>{ DoIfExists('.btn-block.btn-success.btn',2); CaptchaDone(()=>DoIfExists('.mt-15.btn-block.btn-success.btn-lg.btn')); });
@@ -597,7 +587,7 @@ function bassDom(){
   BP(/workupload\.com/,()=>{ if(elementExists('#download')) DoIfExists('.btn-prio.btn',2); });
   BP(/freepreset\.net/,()=>{ if(elementExists('#button_download')) waitForElm('a#button_download',a=>redirect(a.href)); });
   BP(/krakenfiles\.com/,()=>DoIfExists('.download-now-text',2)); BP(/file-upload\.net/,()=>DoIfExists('#downbild.g-recaptcha',2));
-  BP(/docs\.google\.com/,()=>{ if(elementExists('#uc-dl-icon')) DoIfExists('#downloadForm','submit',1); });
+  BP(/docs\.google\.com/,()=>{ if(!cfg.get('AutoDL')) return; if(elementExists('#uc-dl-icon')) DoIfExists('#downloadForm','submit',1); });
   BP(/uploadhaven\.com/,()=>{ DoIfExists('.alert > a:nth-child(1)',2); DoIfExists('#form-download','submit',1); });
   BP(/fileresources\.net/,()=>{ if(elementExists('.download-timer')) waitForElm('a.btn.btn-default',a=>redirect(a.href)); });
   BP(/indobo\.com/,()=>{ const s=bp('#wpsafegenerate > script:nth-child(4)'); if(s){ const u=strBetween(s.textContent,'window.location.href = "','";',true); if(u?.startsWith('https://indobo.com?safelink_redirect=')) setTimeout(()=>redirect(u),2000); } });
@@ -650,7 +640,7 @@ function bassDom(){
   BP(/doodrive\.com/,()=>{ DoIfExists('.tm-button-download.uk-button-primary.uk-button',3); waitForElm('.uk-container > div > .uk-button-primary.uk-button',a=>redirect(a.href)); });
   BP(/(uploadrar|fingau|getpczone|wokaz)\.com|uptomega\.me/,()=>{ DoIfExists('.mngez-free-download',2); DoIfExists('#direct_link > a:nth-child(1)',2); W.jQuery?.('#downloadbtn').click(); });
   BP(/(ez4mods|game5s|sharedp|fastcars1|carbikenation)\.com|tech5s\.co|a4a\.site|rcccn\.in/,()=>{ DoIfExists('div.text-center form','submit',2); ReadytoClick('#go_d',1); waitForElm('a#go_d.submitBtn.btn.btn-primary',a=>redirect(a.href)); waitForElm('a#go_d2.submitBtn.btn.btn-primary',a=>redirect(a.href)); });
-  BP(/drive\.google\.com/,()=>{ const id=HREF.split('/').slice(-2)[0]; if(HREF.includes('drive.google.com/file/d/')) redirect(`https://drive.usercontent.google.com/download?id=${id}&export=download`); else if(HREF.includes('drive.google.com/u/0/uc?id')) DoIfExists('#download-form','submit',1); });
+  BP(/drive\.google\.com/,()=>{ if(!cfg.get('AutoDL')) return; const id=HREF.split('/').slice(-2)[0]; if(HREF.includes('drive.google.com/file/d/')) redirect(`https://drive.usercontent.google.com/download?id=${id}&export=download`); else if(HREF.includes('drive.google.com/u/0/uc?id')) DoIfExists('#download-form','submit',1); });
   BP(/4hi\.in|(10short|animerigel|encurt4|encurtacash)\.com|finish\.wlink\.us|passivecryptos\.xyz|fbol\.top|kut\.li|shortie\.sbs|zippynest\.online|faucetsatoshi\.site|tfly\.link|oii\.si/,()=>{ DoIfExists('#form-continue','submit',2); CaptchaDone(()=>DoIfExists('#link-view','submit')); });
   BP(/cryptorotator\.website/,()=>{ DoIfExists('div.btn:contains("Click here to unlock")',2); CheckVisibility('#alf_continue',()=>ReadytoClick('#alf_continue:not([disabled])')); CaptchaDone(()=>DoIfExists('#invisibleCaptchaShortlink')); });
   BP(/qiwi\.gg/,()=>{ if(elementExists("div [class^='page_DownloadPage']")){ DoIfExists("button[class^='DownloadButton_ButtonSoScraperCanTakeThisName']",2); const a=bp("a[class^='DownloadButton_DownloadButton']"); setTimeout(()=>redirect(a?.href),3000); } });
@@ -1465,7 +1455,7 @@ async function boot(){
 
   const ev=EVADE_MAP.find(e=>e.re.test(HOST));
 
-  /* --- STRICT GATE: probe the BASS registry, then let self-gating modules mark --- */
+  /* ---- STRICT ALLOWLIST GATE ---- */
   PROBE = true; probeHit = false;
   try{ bassEarly(); bassDom(); }catch(e){ log('probe',e.message); }
   PROBE = false;
@@ -1478,7 +1468,7 @@ async function boot(){
 
   const listed = probeHit || !!ev || state.tier !== 0 || state.finished ||
                  MODULE_RE.test(HOST) || (REMOTE() && (VIP_RE.test(HOST) || ADB_RE.test(HOST)));
-  if(!listed){ uiRoot?.remove(); return; }   // unlisted site: no hooks, no UI, no timers
+  if(!listed){ uiRoot?.remove(); return; }   // unlisted: no hooks, no UI, no timers
 
   applyGlobalFeatures();
 
@@ -1519,6 +1509,7 @@ GM_registerMenuCommand('MLB: Detection report',()=>{
     `Host: ${HOST}`,
     `Tier: ${state.tier || 'n/a'}`,
     `Engine: ${state.engine || 'n/a'}`,
+    `Gate: ${state.tier || probeHit ? 'matched' : 'not matched (inert)'}`,
     `Remote fallback: ${REMOTE() ? 'ON' : 'OFF'}`,
     `work.ink session: ${wi}`
   ].join('\n'));
