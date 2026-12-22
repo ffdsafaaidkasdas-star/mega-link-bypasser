@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
-// @version      0.9.1
+// @version      0.9.2
 // @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account login; local LootLabs/lockr/rekonise; optional bypass.vip fallback. Allowlist-only gating.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicense
@@ -33,7 +33,7 @@
 
 (() => {
 'use strict';
-const VERSION = '0.9.1';
+const VERSION = '0.9.2';
 const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
 const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
 const HREF = location.href;
