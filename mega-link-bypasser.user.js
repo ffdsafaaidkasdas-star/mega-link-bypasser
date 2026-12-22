@@ -2,7 +2,7 @@
 // @name         mega-link-bypasser
 // @namespace    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
 // @version      0.9.1
-// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account login; local LootLabs/lockr/rekonise; optional bypass.vip fallback. Allowlist-only gating — no denylist.
+// @description  Local-first ad-link bypasser. Full BASS port (both engines) primary; Evade (skipped.lol) backend primary for work.ink/Linkvertise with own-account login; local LootLabs/lockr/rekonise; optional bypass.vip fallback. Allowlist-only gating.
 // @author       ffdsafaaidkasdas-star
 // @license      Unlicense
 // @homepageURL  https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser
@@ -27,8 +27,8 @@
 // @connect      adbypass.org
 // @connect      self
 // @connect      *
-// @downloadURL  https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser/raw/refs/heads/main/mega-link-bypasser.user.js
-// @updateURL    https://github.com/ffdsafaaidkasdas-star/mega-link-bypasser/raw/refs/heads/main/mega-link-bypasser.user.js
+// @downloadURL  https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/refs/heads/main/mega-link-bypasser.user.js
+// @updateURL    https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/refs/heads/main/mega-link-bypasser.user.js
 // ==/UserScript==
 
 (() => {
@@ -41,20 +41,25 @@ const BpParams = new URLSearchParams(location.search);
 const state = { finished: false, tier: 0, engine: '' };
 const TOP = window.self === window.top;
 
-/* frame scope only — BASS is top-frame, Evade needs its own frames */
 if (!TOP && !/red-square\.space|kys\.linkvertise\.lol|red-square-fallback\.luarmor\.lol|lootdest\.org|loot-link\.com|loot-links\.com|links\.lootlabs\.gg|ultra-links\.net|lootboost\.net|fast-links\.org/i.test(HOST)) return;
 
 const MODULE_RE = /^(psa\.wf|go2\.pics|cashgrowth\.online|starkroboticsfrc\.com|ravellawfirm\.com|themezon\.net|mrproblogger\.com|fc-lc\.xyz|fc\.lc|jobzhub\.store|tpi\.li|oii\.la|bitcotrade\.net|mobiend\.com|adurl\.io|uiil\.ink|get-to\.link|acortalink\.(me|net)|bstlar\.com|(mega-enlace|acortados)\.com|tulink\.org|quickeemail\.com|paster\.so|go\.paylinks\.cloud|multiup\.(io|org|eu)|social-unlock\.com|pixeldrain\.com|shrs\.link|shareus\.io|gamezigg\.com)$/i;
 
-/* ============================ config ============================ */
-const CFG_DEFAULTS = { BlogDelay:false, SetDelay:5, TimerFC:false, TDelay:1000, RightFC:false, BlockFC:true, BlockPop:false, AntiDebug:false, Audio:false, Adblock:true, Prompt:false, Anima:false, hCaptcha:false, SameTab:false, AutoDL:true, remoteFallback:false, vipKey:'', premiumKey:'', lvDelay:30, openNewTab:true, pendingWorkinkLogin:false };
+const CFG_DEFAULTS = { BlogDelay:false, SetDelay:5, TimerFC:false, TDelay:1000, RightFC:false, BlockFC:true, BlockPop:false, AntiDebug:false, Audio:false, Adblock:true, Prompt:false, Anima:false, hCaptcha:false, SameTab:false, remoteFallback:false, vipKey:'', premiumKey:'', lvDelay:30, openNewTab:true, pendingWorkinkLogin:false };
 const cfg = { get(k){ return GM_getValue('mlb_'+k, CFG_DEFAULTS[k]); }, set(k,v){ GM_setValue('mlb_'+k, v); } };
 const REMOTE = () => cfg.get('remoteFallback');
 const log = (...m) => console.log('[MLB]', ...m);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mark = () => { if(!state.tier) state.tier = 1; };
 
-/* ============================ BASS helper layer ============================ */
+function safeHttpUrl(value){
+  try{ const u = new URL(String(value), location.href); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null; }
+  catch{ return null; }
+}
+function escapeHTML(value){
+  return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
 function CloudPS(checkFrames=false, captchaSite=false, checkFlare=true){
   if (checkFrames && window.self !== window.top) return true;
   if (checkFlare && (document.title === 'Just a moment...' || elementExists('.spacer-top.spacer.core-msg'))) return true;
@@ -78,7 +83,7 @@ const elementExists = q => bp(q) !== null;
 const BpT = q => document.getElementsByTagName(q);
 function BpBlock(){ return 1; }
 function fakeHidden(){ try{ Object.defineProperty(document,'hidden',{get:()=>true,configurable:true}); }catch{} }
-function meta(href){ try{ document.head.appendChild(Object.assign(document.createElement('meta'),{name:'referrer',content:'origin'})); Object.assign(document.createElement('a'),{href}).click(); state.finished=true; }catch{ location.assign(href); } }
+function meta(href){ const u=safeHttpUrl(href); if(!u) return; try{ document.head.appendChild(Object.assign(document.createElement('meta'),{name:'referrer',content:'origin'})); Object.assign(document.createElement('a'),{href:u}).click(); state.finished=true; }catch{ location.assign(u); } }
 function redirect(url, blog=false){
   console.log('[MLB] redirect called:', url, '| already finished =', state.finished);
   if(!url || state.finished) return;
@@ -90,9 +95,13 @@ function redirect(url, blog=false){
 function setActiveElement(selector){ elementReady(selector).then(el=>{ const t=el.tabIndex; el.tabIndex=0; el.focus(); el.tabIndex=t; }); }
 function elementReady(selector){
   return new Promise(res=>{
-    const el=bp(selector); if(el) return res(el);
-    const o=new MutationObserver(()=>{ const e=bp(selector); if(e){ o.disconnect(); res(e); } });
-    o.observe(document.documentElement,{childList:true,subtree:true});
+    const found = bp(selector);
+    if(found) return res(found);
+    const o = new MutationObserver(()=>{
+      const e = bp(selector);
+      if(e){ o.disconnect(); res(e); }
+    });
+    o.observe(document,{childList:true,subtree:true});
   });
 }
 function DecodeBase64(s,times=1){ let d=s; for(let i=0;i<times;i++) d=atob(d); return d; }
@@ -102,8 +111,9 @@ function waitForElm(query,cb,maxWait=15,initialDelay=5){
   setTimeout(()=>{
     const check=()=>{ if(elementExists(query)){ cb(bp(query)); return true; } return false; };
     if(check()) return;
+    const target = document.body || document.documentElement || document;
     const o=new MutationObserver(()=>{ if(check()||Date.now()-start>=maxMs) o.disconnect(); });
-    o.observe(document.body||document.documentElement,{childList:true,subtree:true});
+    o.observe(target,{childList:true,subtree:true});
     setTimeout(()=>o.disconnect(),maxMs);
   }, initialDelay*1000);
 }
@@ -157,7 +167,14 @@ function hookFetch(path,cb){
   const of=W.fetch;
   W.fetch=async function(...a){
     const r=await of.apply(this,a);
-    try{ const u=a[0] instanceof Request?a[0].url:String(a[0]); if(u.includes(path)) r.clone().json().then(cb).catch(()=>{}); }catch{}
+    try{
+      const first=a[0];
+      let u='';
+      if(typeof W.Request==='function' && first instanceof W.Request) u=first.url;
+      else if(first && typeof first==='object' && typeof first.url==='string') u=first.url;
+      else u=String(first);
+      if(u.includes(path)) r.clone().json().then(cb).catch(()=>{});
+    }catch{}
     return r;
   };
 }
@@ -326,8 +343,6 @@ function extractFlexibleUrl(dataString){
   try{ out=decodeURIComponent(out); }catch{}
   return out;
 }
-
-/* ---- probe-aware router ---- */
 let PROBE = false, probeHit = false;
 function BP(match,exclude,data,url='',blog=false,all=false){
   if(CloudPS()) return;
@@ -358,24 +373,24 @@ function BP(match,exclude,data,url='',blog=false,all=false){
   if(final) redirect(url+final,blog);
 }
 const ready = () => new Promise(res=>{ if(document.readyState!=='loading') res(); else document.addEventListener('DOMContentLoaded',()=>res(),{once:true}); });
-
-/* ============================ status UI ============================ */
 let uiRoot=null, uiText=null;
 function ui(){
   if(uiRoot?.isConnected) return uiRoot;
   const host=document.createElement('div');
   host.style.cssText='position:fixed;bottom:14px;right:14px;z-index:2147483647;';
   const sh=host.attachShadow({mode:'open'});
-  sh.innerHTML=`<style>.pill{font:12px/1.5 monospace;background:#101418;color:#9fe8d8;border:1px solid #2a343c;border-radius:10px;padding:8px 12px;max-width:360px;box-shadow:0 6px 24px rgba(0,0,0,.5)}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}b{color:#fff}button{background:#22303a;color:#cfe;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;font:11px monospace;margin-left:4px}#t{word-break:break-all;margin-top:4px;display:block;color:#8aa}</style><div class="pill"><div class="row"><b>mega-link-bypasser v${VERSION}</b><span><button id="r">remote</button><button id="x">stop</button></span></div><span id="t"></span></div>`;
+  sh.innerHTML=`<style>.pill{font:12px/1.5 monospace;background:#101418;color:#9fe8d8;border:1px solid #2a343c;border-radius:10px;padding:8px 12px;max-width:360px;box-shadow:0 6px 24px rgba(0,0,0,.5)}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}b{color:#fff}button{background:#22303a;color:#cfe;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;font:11px monospace;margin-left:4px}#t{word-break:break-all;margin-top:4px;display:block;color:#8aa}</style><div class="pill"><div class="row"><b>mega-link-bypasser v${VERSION}</b><span><button id="r">remote</button><button id="x">hide</button></span></div><span id="t"></span></div>`;
   (document.body||document.documentElement).appendChild(host);
   sh.getElementById('x').onclick=()=>{ state.finished=true; host.remove(); };
   sh.getElementById('r').onclick=()=>{ state.finished=false; adbypass(); };
   uiText=sh.getElementById('t'); uiRoot=host;
   return host;
 }
-function uiStatus(t){ try{ ui(); uiText.textContent=t; }catch{} }
-
-/* ============================ global features (post-gate only) ============================ */
+function uiStatus(t){
+  const apply=()=>{ try{ ui(); if(uiText) uiText.textContent=t; }catch{} };
+  if(document.body) apply();
+  else ready().then(apply);
+}
 function applyGlobalFeatures(){
   if(CloudPS(true,true,true)) return;
   if(cfg.get('Adblock')) AIORemover('noAdb',/adblock|AdbModel|AdblockReg|AntiAdblock|blockAdBlock|checkAdBlock|detectAnyAdb|detectAdBlock|justDetectAdb|FuckAdBlock|TestAdBlock|DisableDevtool|devtools/);
@@ -387,8 +402,6 @@ function applyGlobalFeatures(){
   if(cfg.get('RightFC')) EnableRCF();
   if(cfg.get('BlockPop')) BlockPopup();
 }
-
-/* ============================ BASS ENGINE 1: early registrations ============================ */
 function bassEarly(){
   BP('gocmod.com',null,'urls'); BP('api.gplinks.com',null,'url'); BP('rfaucet.com',null,'linkAlias');
   BP('maloma3arbi.blogspot.com',null,'link'); BP('financenuz.com',null,'url','https://financenuz.com/?web=');
@@ -407,18 +420,16 @@ function bassEarly(){
   BP(/(^|\.)ouo\.io$/,()=>{ if(BpParams.has('s')) redirect(HREF.includes('link.nevcoins.club')?'https://'+BpParams.getAll('s'):BpParams.getAll('s')); });
   BP(/linkbox\.to/,()=>Listener(o=>{ if(o.url.includes('api/file/detail?itemId')){ try{ redirect(JSON.parse(o.responseText).data.itemInfo.url); }catch{} } }));
   BP('(cryptowidgets|melodyspot|carsmania|cookinguide|tvseriescentral|cinemascene|hobbymania|plantsguide|furtnitureplanet|petsguide|gputrends|gamestopia|ountriesguide|carstopia|makeupguide|gadgetbuzz|coinsvalue|coinstrend|coinsrise|webfreetools|wanderjourney|languagefluency|giftmagic|bitwidgets|virtuous-tech|retrocove|vaultfind|geotides|renovatehub|playallgames|countriesguide).net|(freeoseocheck|insurancexguide|funplayarcade|origamiarthub|fitbodygenius|illustrationmaster|selfcareinsights|constructorspro|ecofriendlyz|virtualrealitieshub|wiki-topia|techiephone|brewmasterly|teknoasian|lifeprovy|chownest|mythnest|homesteadfeast|gizmoera|tastywhiz|speakzyo).com|(bubblix|dailytech-news).eu|(biit|carfocus).site|coinscap.info|insurancegold.in|wii.si',TrustMe);
-
-  if (PROBE) return;
-
-  /* --- sl quick cases (www-safe, path-anchored, loop-safe) --- */
   (() => {
     const h = new URL(HREF);
     const host = h.hostname.toLowerCase().replace(/^www\./, '');
     const path = h.pathname;
     const go = (u, viaMeta = false) => {
       if (!u) return false;
+      if (PROBE) { probeHit = true; return true; }
       console.log('[MLB] sl hit:', host, path, '->', u);
       state.tier = 1;
+      state.engine = 'BASS quick rule';
       viaMeta ? meta(u) : redirect(u);
       return true;
     };
@@ -452,8 +463,6 @@ function bassEarly(){
     }
   })();
 }
-
-/* ============================ BASS ENGINE 1: DOM registrations ============================ */
 function bassDom(){
   BP(/the2\.link/,()=>DoIfExists('#get-link-btn',3)); BP(/keeplinks\.org/,()=>DoIfExists('#btnchange',2));
   BP(/forex-22\.com/,()=>DoIfExists('#continuebutton',3)); BP(/1shortlink\.com/,()=>DoIfExists('#redirect-link',3));
@@ -552,7 +561,6 @@ function bassDom(){
   BP(/flamebook\.eu\.org/,async()=>{ for(const s of ['#button1','#button2','#button3']){ await sleep(3000); ReadytoClick(s); } });
   BP(/techkhulasha\.com|itijobalert\.in/,()=>{ ReadytoClick('#waiting > div > .bt-success',2); DoIfExists('button:innerText("Open-Continue")',3); });
   BP(/(lakhisarainews|vahanmitra24)\.in/,()=>{ DoIfExists("form[name='dsb']",'submit',3); waitForElm('a#btn7',a=>redirect(a.href)); });
-  BP(/rekonise\.com/,()=>evadeRekonise());
   BP(/vosan\.co/,()=>{ bp('.elementor-size-lg')?.removeAttribute('target'); DoIfExists('.elementor-size-lg',2); DoIfExists('.wpdm-download-link',2); });
   BP(/exblog\.jp/,()=>{ AIORemover('removeAttr','div.post-main div a','target'); DoIfExists('a:innerText("NEST ARTICLE")',3); DoIfExists('a:innerText("Continue To")',4); });
   BP(/modcombo\.com/,()=>{ if(HREF.includes('download/')){ waitForElm('div.item.item-apk a',a=>redirect(a.href)); DoIfExists('a.btn.btn-submit',6); } else DoIfExists('a.btn.btn-red.btn-icon.btn-download.br-50',2); });
@@ -587,7 +595,6 @@ function bassDom(){
   BP(/workupload\.com/,()=>{ if(elementExists('#download')) DoIfExists('.btn-prio.btn',2); });
   BP(/freepreset\.net/,()=>{ if(elementExists('#button_download')) waitForElm('a#button_download',a=>redirect(a.href)); });
   BP(/krakenfiles\.com/,()=>DoIfExists('.download-now-text',2)); BP(/file-upload\.net/,()=>DoIfExists('#downbild.g-recaptcha',2));
-  BP(/docs\.google\.com/,()=>{ if(!cfg.get('AutoDL')) return; if(elementExists('#uc-dl-icon')) DoIfExists('#downloadForm','submit',1); });
   BP(/uploadhaven\.com/,()=>{ DoIfExists('.alert > a:nth-child(1)',2); DoIfExists('#form-download','submit',1); });
   BP(/fileresources\.net/,()=>{ if(elementExists('.download-timer')) waitForElm('a.btn.btn-default',a=>redirect(a.href)); });
   BP(/indobo\.com/,()=>{ const s=bp('#wpsafegenerate > script:nth-child(4)'); if(s){ const u=strBetween(s.textContent,'window.location.href = "','";',true); if(u?.startsWith('https://indobo.com?safelink_redirect=')) setTimeout(()=>redirect(u),2000); } });
@@ -640,7 +647,6 @@ function bassDom(){
   BP(/doodrive\.com/,()=>{ DoIfExists('.tm-button-download.uk-button-primary.uk-button',3); waitForElm('.uk-container > div > .uk-button-primary.uk-button',a=>redirect(a.href)); });
   BP(/(uploadrar|fingau|getpczone|wokaz)\.com|uptomega\.me/,()=>{ DoIfExists('.mngez-free-download',2); DoIfExists('#direct_link > a:nth-child(1)',2); W.jQuery?.('#downloadbtn').click(); });
   BP(/(ez4mods|game5s|sharedp|fastcars1|carbikenation)\.com|tech5s\.co|a4a\.site|rcccn\.in/,()=>{ DoIfExists('div.text-center form','submit',2); ReadytoClick('#go_d',1); waitForElm('a#go_d.submitBtn.btn.btn-primary',a=>redirect(a.href)); waitForElm('a#go_d2.submitBtn.btn.btn-primary',a=>redirect(a.href)); });
-  BP(/drive\.google\.com/,()=>{ if(!cfg.get('AutoDL')) return; const id=HREF.split('/').slice(-2)[0]; if(HREF.includes('drive.google.com/file/d/')) redirect(`https://drive.usercontent.google.com/download?id=${id}&export=download`); else if(HREF.includes('drive.google.com/u/0/uc?id')) DoIfExists('#download-form','submit',1); });
   BP(/4hi\.in|(10short|animerigel|encurt4|encurtacash)\.com|finish\.wlink\.us|passivecryptos\.xyz|fbol\.top|kut\.li|shortie\.sbs|zippynest\.online|faucetsatoshi\.site|tfly\.link|oii\.si/,()=>{ DoIfExists('#form-continue','submit',2); CaptchaDone(()=>DoIfExists('#link-view','submit')); });
   BP(/cryptorotator\.website/,()=>{ DoIfExists('div.btn:contains("Click here to unlock")',2); CheckVisibility('#alf_continue',()=>ReadytoClick('#alf_continue:not([disabled])')); CaptchaDone(()=>DoIfExists('#invisibleCaptchaShortlink')); });
   BP(/qiwi\.gg/,()=>{ if(elementExists("div [class^='page_DownloadPage']")){ DoIfExists("button[class^='DownloadButton_ButtonSoScraperCanTakeThisName']",2); const a=bp("a[class^='DownloadButton_DownloadButton']"); setTimeout(()=>redirect(a?.href),3000); } });
@@ -690,17 +696,18 @@ function bassDom(){
   BP('(cryptowidgets|melodyspot|carsmania|cookinguide|tvseriescentral|cinemascene|hobbymania|plantsguide|furtnitureplanet|petsguide|gputrends|gamestopia|ountriesguide|carstopia|makeupguide|gadgetbuzz|coinsvalue|coinstrend|coinsrise|webfreetools|wanderjourney|languagefluency|giftmagic|bitwidgets|virtuous-tech).net|(freeoseocheck|insurancexguide|funplayarcade|origamiarthub|fitbodygenius|illustrationmaster|selfcareinsights|constructorspro|ecofriendlyz|virtualrealitieshub|wiki-topia|techiephone|brewmasterly).com|(bubblix|dailytech-news).eu|(biit|carfocus|blogfly).site|coinscap.info|insurancegold.in|wii.si',()=>{ CheckVisibility('#captcha-container','&&',"bp('.mb-2').innerText == 'Verified'",()=>ReadytoClick('button:contains("Verify")',2)); if(['dailytech-news.eu','wii.si','bubblix.eu','bitwidgets.net','virtuous-tech.net','carfocus.site','biit.site'].some(s=>HREF.includes(s))){ elementReady('#loadingDiv[style*="display:block"] button, #loadingDiv[style*="display: block"] button').then(()=>ReadytoClick('button',2)); } else { CheckVisibility('#loadingDiv[style^="display"] > span',()=>{ const txt=strBetween(bp('#loadingDiv[style^="display"] > span').textContent,'Click','To Start'); elementReady(`#loadingDiv[style^="display"] .btn.btn-primary:contains("${txt}")`).then(el=>{ const btns=[...bp('#loadingDiv[style^="display"] .btn.btn-primary',true)]; const idx=btns.indexOf(el); const opts=['button.btn:nth-child(2)','button.btn:nth-child(3)','button.btn:nth-child(4)','button.btn:nth-child(5)','button.btn:nth-child(6)']; if(opts[idx]) sleep(2000).then(()=>ReadytoClick(`#loadingDiv[style^="display"] ${opts[idx]}`)); }); }); } elementReady('#clickMessage[style*="display: block"], #clickMessage[style*="display:block"]').then(()=>{ setActiveElement('[data-placement-id="revbid-leaderboard"]'); fakeHidden(); }); });
   BP(/modsfire\.com/,()=>{ const dl=()=>{ DoIfExists('a.download-button',3); waitForElm('a.download-button[href]',a=>redirect(a.href)); }; if(!location.pathname.startsWith('/download')) CaptchaDone(dl); else dl(); });
 }
-
-/* ============================ BASS ENGINE 2: Extra bypasses ============================ */
 function bassExtra(){
   const url=HREF;
   const isValidUrl=u=>/^(?:https?|ftp):\/\/(?:\w+\.){1,3}\w+(?:\/\S*)?$/.test(u);
   const fastRedirect=u=>{ state.finished=true; location.assign(u); };
   const clickEl=el=>{ if(el) el.click(); };
-  const getParam=(u,p)=>new URLSearchParams(u).get(p);
+  const getParam = (value, parameter) => {
+    try { return new URL(value, location.href).searchParams.get(parameter); }
+    catch { return null; }
+  };
   const popupsToRedirects=()=>{ mark(); W.open=(u)=>{ if(u) location.href=u; return W; }; };
-  const afterDOMLoaded=cb=>{ mark(); return ready().then(cb); };
-  const afterWindowLoaded=cb=>{ mark(); if(document.readyState==='complete') cb(); else window.addEventListener('load',cb,{once:true}); };
+  const afterDOMLoaded=cb=>{ mark(); return ready().then(()=>{ try{ cb(); }catch(e){ log('BASS extra DOM rule', e && e.message ? e.message : e); } }); };
+  const afterWindowLoaded=cb=>{ mark(); const run=()=>{ try{ cb(); }catch(e){ log('BASS extra load rule', e && e.message ? e.message : e); } }; if(document.readyState==='complete') run(); else window.addEventListener('load',run,{once:true}); };
   const clickIfExists=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b){ clearInterval(id); clickEl(b); } },1000); };
   const redirectIfExists=sel=>{ mark(); const id=setInterval(()=>{ const b=document.querySelector(sel); if(b&&b.href&&isValidUrl(b.href)){ clearInterval(id); redirect(b.href); } },500); };
   const clickIfExistsNonStop=sel=>{ mark(); setInterval(()=>{ const b=document.querySelector(sel+':not(.disabled)'); if(b) clickEl(b); },500); };
@@ -733,8 +740,6 @@ function bassExtra(){
   const clickIfVisible5=sel=>{ mark(); const id=setInterval(()=>{ const el=document.querySelector(sel); if(el&&el.style.display==='block'){ clearInterval(id); clickEl(el); } },500); };
   const popupsForText=txt=>{ mark(); W.open=(u)=>{ if(u&&u.includes(txt)) location.assign(u); }; };
   const clickAnyVisibleButtonNonStop=iv=>{ mark(); setInterval(()=>{ document.querySelectorAll('button').forEach(b=>{ if(b.offsetParent!==null) clickEl(b); }); },iv); };
-
-  /* --- URL-decode rules --- */
   if(/(mundopolo\.net|myfirstdollar\.net|adsense\.tupaste\.top|acorta2\.com|web\.admoneyclick\.net|acortaphd\.live|onlypc\.net|link\.manudatos\.com)/.test(url)&&url.includes('#!')) redirect(decodeURIComponent(atob(atob(atob(url.split('#!')[1])))));
   if(/(mayas\.travel|eldiario24hrs\.com|comomedir\.com|aplicacionpara\.org|constanteonline\.com)\/api/.test(url)) redirect(decodeURIComponent(url.split('&url=')[1].split('&')[0]));
   if(/(mayas\.travel|eldiario24hrs\.com|comomedir\.com|aplicacionpara\.org|constanteonline\.com)\/#/.test(url)) redirect(atob(atob(atob(url.split('/#')[1]))).split('&url=')[1].split('&')[0]);
@@ -772,8 +777,6 @@ function bassExtra(){
   if(/(linkvip|blitly)\.io/.test(url)&&url.includes('url=')) redirect(new URL(url).searchParams.get('url'));
   if(/techarmor\.xyz/.test(url)&&!url.includes('safe2.php')) redirect('https://'+new URL(url).hostname+'/safe2.php');
   if(/tech\.itijobalert\.in\/\?token=/.test(url)) redirect('https://golink.bloggerishyt.in/'+url.split('?token=')[1]);
-
-  /* --- DOM rules --- */
   if(/playpastelinks\.com/.test(url)) afterDOMLoaded(()=>setTimeout(()=>document.querySelector('#btn-redirect')?.click(),8000));
   if(/paste\.japan-paw\.net\/\?v=/.test(url)) afterDOMLoaded(()=>document.querySelectorAll('a[href*="https://shrinkme.io/st?api="]').forEach(l=>{ l.href=decodeURIComponent('https://'+l.href.split('?s=')[1]); }));
   if(/pastesmkv\.xyz\/\?v=/.test(url)) afterWindowLoaded(()=>document.querySelectorAll('a[href*="https://shrinkearn.com/full?api="]').forEach(l=>{ l.href=atob(l.href.split('&url=')[1].split('&')[0]); }));
@@ -985,8 +988,6 @@ function bassExtra(){
   if(/tech4auto\.in/.test(url)) afterDOMLoaded(()=>{ try{ document.getElementById('link').style.display='block'; document.getElementById('tp-timex-btn').style.display='none'; W.count2=0; W.clearInterval(W.count2er); document.getElementById('tp98').style.display='block'; }catch{} clickIfExists('#tp98'); });
   for(const p of [/www\.gtaall\.com\/get-manual/,/motakhokhara\.blogspot\.com/,/besargaji\.com/,/^https:\/\/relampagomovies\.com\/.+/,/((surfsees|travelagancy|venzoars|webbooki|pokoarcade|edigitalizes|finquizy)\.com|(fitnessholic|myindigocard)\.net|stockinsights\.in|pandagamepad\.co|techsl\.online)(?!.*(safe\.php\?link=|&__cf_chl_tk=))/,/hypershort\.com/,/bgmiaimassist\.in|(stockwallah|inventoryidea)\.com/,/owoanime\.com|importantclass\.com/]){ if(p.test(url)){ boostTimers(); break; } }
 }
-
-/* ============================ Konf block ============================ */
 function konfBlock(){
   const b64=v=>{ try{ return atob(v.replace(/-/g,'+').replace(/_/g,'/')); }catch{ return null; } };
   const isGo2=u=>{ try{ const x=new URL(u); return x.hostname==='go2.pics'&&x.pathname==='/go2'; }catch{ return false; } };
@@ -1004,10 +1005,8 @@ function konfBlock(){
   if(/uiil\.ink/.test(HOST)){ mark(); W.open=()=>{}; ready().then(()=>{ const id=setInterval(()=>{ const c=bp('input[name="cf-turnstile-response"]'), b=bp('#invisibleCaptchaShortlink'); if(c?.value&&b&&!b.disabled) b.click(); const f=bp('#go-link'), s=bp('#go-submit'); if(f&&s&&s.offsetParent&&!s.disabled){ clearInterval(id); f.submit(); } const l=bp('a.get-link, #get-link'); if(l?.href?.startsWith('http')){ clearInterval(id); redirect(l.href); } },1000); }); return; }
   if(HOST==='get-to.link'){ mark(); ready().then(()=>{ const id=setInterval(()=>{ const b=bp('a.btn.btn-primary, a.btn.btn-secondary, a.get-link'); if(b?.href?.startsWith('http')){ clearInterval(id); redirect(b.href); } },500); }); return; }
 }
-
-/* ============================ standalone BASS modules ============================ */
 function acortalink(){
-  if(!/acortalink\.(me|net)/.test(HREF)) return;
+  if(!/(^|\.)acortalink\.(me|net)$/i.test(HOST)) return;
   mark();
   window.addEventListener('load',()=>{ W.open=(u)=>{ if(u) location.href=u; return W; }; bp('#contador')?.click(); });
   window.addEventListener('message',e=>{ if(e?.data?.includes?.('__done__')&&e.data.length<9) Object.defineProperty(e,'source',{value:''}); },true);
@@ -1015,13 +1014,13 @@ function acortalink(){
   o.observe(document,{childList:true,subtree:true});
 }
 function bstlar(){
-  if(!/bstlar\.com/.test(HREF)) return;
+  if(!/(^|\.)bstlar\.com$/i.test(HOST)) return;
   mark();
   const getCookie=n=>{ const v='; '+document.cookie; const p=v.split('; '+n+'='); if(p.length===2) return p.pop().split(';').shift(); };
   Listener(o=>{ try{ if(!o.responseText?.includes('tasks')) return; const r=JSON.parse(o.responseText); const xsrf=getCookie('XSRF-TOKEN'); fetch('https://bstlar.com/api/link-completed',{method:'POST',headers:{'Content-Type':'application/json','x-xsrf-token':xsrf},body:JSON.stringify({link_id:r.link.id})}).then(r=>r.status===200?r.text():null).then(u=>{ if(u) redirect(u); }); }catch{} });
 }
 function megaEnlace(){
-  if(!/(mega-enlace|acortados)\.com|tulink\.org/.test(HREF)) return;
+  if(!/(^|\.)(mega-enlace\.com|acortados\.com|tulink\.org)$/i.test(HOST)) return;
   mark();
   const e=c=>{
     const o=new XMLHttpRequest(); o.open('POST','/check.php',true); o.setRequestHeader('Content-type','application/x-www-form-urlencoded'); o.send('a');
@@ -1049,7 +1048,7 @@ function megaEnlace(){
 }
 function rinku(){
   const re=/(actualpost|americanstylo|beautifulfashionnailart|dadinthemaking|glowandglamcorner|listofthis|lobirtech|travelperi|vepiv|seydisehirmansethaber|turkiyertg|tophotelsukraine|balatroltd|tenorminiuk|icryptowin|chronoat|ecoinfotec|bcsclass|mainitbd|newselab|dizok|uzaay|tophistoryview|9sblog|ubnem|techavash|6harfli|professionaley|playghub|apkvmod|apkallworld|techoflix|toplistee|games2mobile|nivtu|bflig|jplna|bilgilendirici|zoninews|smoplay|m-womenstyle|bnirfinance|fuyde|infoguidebd|worthtester|4kphotoediting|befinja|djbassking|telefonzilsesi|csyildizi|verli|thejessiek|fabriksite|mealold|nameortho|ebanglapro|gyoblog|zulgame|arabe-tech|mclox|anlikgb|yogatrick|barlianta|desimonthdate|jobpagol|cararabic|esladvice)\.com|(makego|sakazi|momge|englishgrammarpro|arab-plus)\.net|askerlikforum\.com\.tr|misterio\.ro|(forp|bevery|fanuze|twogamehup|muskokay|zingif)\.xyz|gamcabd\.org|gamerking\.shop|nidbd\.me|postalcode\.com\.pk|teknoventure|stellar\.|echo\.|halo\./;
-  if(!re.test(HREF)) return;
+  if(!re.test(HOST)) return;
   mark();
   ready().then(()=>{
     if(!HREF.includes('/posts/')) return;
@@ -1062,19 +1061,34 @@ function rinku(){
   });
 }
 function pasterSo(){
-  if(!/^https:\/\/paster\.so\/\w+/.test(HREF)) return;
+  if(HOST!=='paster.so' || !/^\/\w+/.test(location.pathname)) return;
   mark();
   const excluded=['paster.so','google.com','cloudflareinsights.com','wikipedia.com','w3.org','hcaptcha.com','gstatic.com'];
   window.addEventListener('load',()=>{
     const urls=[...new Set((document.documentElement.outerHTML.match(/(?:https?|ftp):\/\/[^\s/$.?#].[^\s"]+/g)||[]).map(u=>u.split('\\')[0]))].filter(u=>!excluded.some(d=>u.includes(d)));
-    if(urls.length===1) redirect(urls[0]);
-    else if(urls.length>1){ const o=document.createElement('div'); o.style.cssText='position:fixed;top:50%;right:20px;transform:translateY(-50%);padding:10px;border-radius:5px;z-index:2147483647;background:rgba(0,0,0,.9);color:#fff;'; o.innerHTML='<h3>URLs found:</h3>'+urls.map(u=>`<div><a href="${u}" target="_blank" style="color:#9fe8d8">${u}</a></div>`).join(''); document.body.appendChild(o); }
-    else if(REMOTE()) adbypass();
+    if(urls.length===1){ const u=safeHttpUrl(urls[0]); if(u) redirect(u); return; }
+    if(urls.length>1){
+      const o=document.createElement('div');
+      o.style.cssText='position:fixed;top:50%;right:20px;transform:translateY(-50%);padding:10px;border-radius:5px;z-index:2147483647;background:rgba(0,0,0,.9);color:#fff;font:13px monospace;max-width:420px;';
+      const h=document.createElement('h3'); h.textContent='URLs found:'; o.appendChild(h);
+      urls.forEach(u=>{
+        const safe=safeHttpUrl(u); if(!safe) return;
+        const row=document.createElement('div');
+        const a=document.createElement('a');
+        a.href=safe; a.target='_blank'; a.rel='noopener';
+        a.style.cssText='color:#9fe8d8;word-break:break-all';
+        a.textContent=safe;
+        row.appendChild(a); o.appendChild(row);
+      });
+      document.body.appendChild(o);
+      return;
+    }
+    if(REMOTE()) adbypass();
   });
 }
 function profitsfly(){
-  const re=/^https:\/\/(.*\.|)(playonpc\.online|(quins|megahosting)\.us|(tradeshowrating|historyofyesterday|retrotechreborn|insurelean|ecosolardigest|finance240|2wheelslife|ngebike)\.com|gally\.shop|(qanin|ivnlnews|jobvox|gfcg)\.xyz|evegor\.net|freeat30\.org|droplink\.co)\//;
-  if(!re.test(HREF)) return;
+  const re=/(^|\.)(playonpc\.online|(quins|megahosting)\.us|(tradeshowrating|historyofyesterday|retrotechreborn|insurelean|ecosolardigest|finance240|2wheelslife|ngebike)\.com|gally\.shop|(qanin|ivnlnews|jobvox|gfcg)\.xyz|evegor\.net|freeat30\.org|droplink\.co)$/i;
+  if(!re.test(HOST)) return;
   mark();
   const onLoad=()=>{ if(document.title==='Shortened link (Waiting)'&&!HREF.includes('continue=true')) location.href=HREF+'&continue=true'; let reloading=false; setInterval(()=>{ if(/Less than.+passed between actions.+try again/.test(document.body.textContent)&&!reloading){ reloading=true; location.reload(); } },1000); };
   if(document.readyState==='complete') onLoad(); else window.addEventListener('load',onLoad);
@@ -1093,7 +1107,7 @@ function profitsfly(){
   });
 }
 function soractrl(){
-  if(!/quickeemail\.com/.test(HREF)) return;
+  if(!/(^|\.)quickeemail\.com$/i.test(HOST)) return;
   mark();
   const fake={isTrusted:true,originalEvent:{isTrusted:true}};
   const id=setInterval(()=>{
@@ -1111,33 +1125,52 @@ function soractrl(){
 function adbResult(){
   if(!/^(bypass\.city|adbypass\.org)$/.test(HOST)||!location.pathname.startsWith('/bypass')) return;
   mark();
-  ready().then(()=>{ const id=setInterval(()=>{ const p=document.evaluate('/html/body/div[1]/main/div/main/div[1]/div/div[2]/div/p',document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue; if(p?.innerText.includes('The resolved url is: ')){ const u=p.innerText.split('The resolved url is: ')[1].trim(); if(u&&!u.endsWith('...')){ const a=document.createElement('a'); a.href=/^https?:/.test(u)?u:'https://'+u; a.textContent='The resolved url is: '+u; a.style.cssText='color:#3366CC;display:block'; p.innerHTML=''; p.appendChild(a); } clearInterval(id); } },2000); });
+  ready().then(()=>{ const id=setInterval(()=>{ const p=document.evaluate('/html/body/div[1]/main/div/main/div[1]/div/div[2]/div/p',document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue; if(p?.innerText.includes('The resolved url is: ')){ const raw=p.innerText.split('The resolved url is: ')[1].trim(); if(raw&&!raw.endsWith('...')){ const safe=safeHttpUrl(raw); if(safe){ const a=document.createElement('a'); a.href=safe; a.textContent='The resolved url is: '+safe; a.style.cssText='color:#3366CC;display:block'; p.textContent=''; p.appendChild(a); } } clearInterval(id); } },2000); });
 }
-
-/* ============================ EVADE engines ============================ */
 const EV_BASE='https://skipped.lol/';
 const EV_NEG=EV_BASE+'api/evade/negotiate', EV_INIT=EV_BASE+'api/evade/init', EV_LV=EV_BASE+'api/evade/lv';
 const evSession=Math.random().toString(36).substring(2,15);
 const evHeaders=()=>{ const k=cfg.get('premiumKey'); return k?{'X-Evade-Premium-Key':k}:{}; };
 function evPost(url,data,headers={},timeout=30000){ return new Promise((res,rej)=>GM_xmlhttpRequest({method:'POST',url,headers:{'Content-Type':'application/json',...headers},data:JSON.stringify(data),timeout,onload:r=>{ try{ res(JSON.parse(r.responseText)); }catch(e){ rej(e); } },onerror:rej,ontimeout:()=>rej(new Error('timeout'))})); }
 function evGet(url,timeout=30000){ return new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,timeout,onload:r=>{ try{ res(JSON.parse(r.responseText)); }catch{ res(r.responseText); } },onerror:rej,ontimeout:()=>rej(new Error('timeout'))})); }
-function inject(code){ const s=document.createElement('script'); s.textContent=code; document.documentElement.appendChild(s); s.remove(); }
+function inject(code){
+  const run=()=>{ try{ const s=document.createElement('script'); s.textContent=code; (document.documentElement||document.body||document).appendChild(s); s.remove(); }catch(e){ log('inject',e.message); } };
+  if(document.documentElement) run();
+  else document.addEventListener('DOMContentLoaded',run,{once:true});
+}
 function evBox(id){ let d=document.getElementById(id); if(!d){ d=document.createElement('div'); d.id=id; d.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483646;background:#15171b;padding:14px;border-radius:10px;border:1px solid #2a2d34;box-shadow:0 20px 60px rgba(0,0,0,.55);'; (document.body||document.documentElement).appendChild(d); } return d; }
 function solveTurnstile(action){ return new Promise(res=>{ if(!document.getElementById('mlb-ts')){ const s=document.createElement('script'); s.id='mlb-ts'; s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async=true; document.head.appendChild(s); } const box=evBox('mlb-ts-box'); const id=setInterval(()=>{ if(typeof W.turnstile==='undefined') return; clearInterval(id); const o={sitekey:'0x4AAAAAAAJoXhmMXwq7jgK9',theme:'dark',callback:t=>{ box.remove(); res(t); }}; if(action) o.action=action; W.turnstile.render(box,o); },100); }); }
 function solveHCaptcha(){ return new Promise((res,rej)=>{ if(!document.getElementById('mlb-hc')){ const s=document.createElement('script'); s.id='mlb-hc'; s.src='https://js.hcaptcha.com/1/api.js?render=explicit&recaptchacompat=on'; s.async=true; s.onerror=()=>rej(new Error('hcaptcha load failed')); document.head.appendChild(s); } const box=evBox('mlb-hc-box'); const id=setInterval(()=>{ if(typeof W.hcaptcha==='undefined'||typeof W.hcaptcha.render!=='function') return; clearInterval(id); try{ W.hcaptcha.render(box,{sitekey:'74184788-498a-4910-ba14-be9c2acc3f98',theme:'dark',callback:t=>{ box.remove(); res(t); },'error-callback':e=>{ box.remove(); rej(new Error(String(e))); }}); }catch(e){ box.remove(); rej(e); } },100); }); }
-
 function evPrompt({label, notice, placeholder, buttonLabel, type}){
   return new Promise(resolve => {
     const box = evBox('mlb-login-box');
     box.style.minWidth = '320px';
     box.style.maxWidth = 'calc(100vw - 32px)';
-    box.innerHTML = `<p style="color:#9fe8d8;font:13px monospace;margin:0 0 10px">${label}</p>
-      ${notice ? `<p style="color:#ff9800;font:11px monospace;margin:0 0 10px;line-height:1.5">${notice}</p>` : ''}
-      <input id="mlb-in" type="${type||'text'}" placeholder="${placeholder||''}" autocomplete="off"
-        style="width:100%;padding:10px;background:#0d0f13;color:#fff;border:1px solid #2a2d34;border-radius:8px;font:13px monospace;box-sizing:border-box;margin-bottom:10px">
-      <button id="mlb-go" style="width:100%;padding:10px;background:#5ac8b4;color:#061210;border:0;border-radius:8px;font:700 13px monospace;cursor:pointer">${buttonLabel||'Continue'}</button>
-      <p id="mlb-err" style="color:#ff8a80;font:11px monospace;margin:8px 0 0;min-height:14px"></p>`;
-    const inp = box.querySelector('#mlb-in'), btn = box.querySelector('#mlb-go'), err = box.querySelector('#mlb-err');
+    box.textContent = '';
+    const p = document.createElement('p');
+    p.style.cssText = 'color:#9fe8d8;font:13px monospace;margin:0 0 10px';
+    p.textContent = label;
+    box.appendChild(p);
+    if(notice){
+      const n = document.createElement('p');
+      n.style.cssText = 'color:#ff9800;font:11px monospace;margin:0 0 10px;line-height:1.5';
+      n.textContent = notice;
+      box.appendChild(n);
+    }
+    const inp = document.createElement('input');
+    inp.type = type || 'text';
+    inp.placeholder = placeholder || '';
+    inp.autocomplete = 'off';
+    inp.style.cssText = 'width:100%;padding:10px;background:#0d0f13;color:#fff;border:1px solid #2a2d34;border-radius:8px;font:13px monospace;box-sizing:border-box;margin-bottom:10px';
+    box.appendChild(inp);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'width:100%;padding:10px;background:#5ac8b4;color:#061210;border:0;border-radius:8px;font:700 13px monospace;cursor:pointer';
+    btn.textContent = buttonLabel || 'Continue';
+    box.appendChild(btn);
+    const err = document.createElement('p');
+    err.style.cssText = 'color:#ff8a80;font:11px monospace;margin:8px 0 0;min-height:14px';
+    box.appendChild(err);
     const done = () => { const v = (inp.value||'').trim(); if(!v){ err.textContent='Required.'; return; } box.remove(); resolve(v); };
     btn.onclick = done;
     inp.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); done(); } };
@@ -1189,13 +1222,20 @@ async function workinkOwnLogin(){
   return true;
 }
 function evReveal(dest){
+  const url = safeHttpUrl(dest);
+  if(!url){ uiStatus('Invalid destination received (not HTTP/HTTPS).'); return; }
   state.finished=true;
   ready().then(()=>{
     const c=document.createElement('div');
     c.style.cssText='position:fixed;inset:0;background:#0a0a12;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2147483647;font-family:Arial';
-    c.innerHTML=`<h2>Bypass complete</h2><a id="mlb-open" href="${dest}" rel="noopener" referrerpolicy="origin" style="margin-top:20px;padding:14px 28px;background:#5ac8b4;color:#061210;border-radius:12px;font-weight:700;text-decoration:none">Open Destination</a>`;
+    const h=document.createElement('h2'); h.textContent='Bypass complete';
+    const a=document.createElement('a');
+    a.href=url; a.rel='noopener'; a.referrerPolicy='origin';
+    a.style.cssText='margin-top:20px;padding:14px 28px;background:#5ac8b4;color:#061210;border-radius:12px;font-weight:700;text-decoration:none';
+    a.textContent='Open Destination';
+    c.appendChild(h); c.appendChild(a);
     document.body.appendChild(c);
-    c.querySelector('#mlb-open').addEventListener('click',e=>{ e.preventDefault(); if(window.top!==window.self){ try{ window.top.postMessage({z54536d9ead:true,url:dest},'*'); }catch{} } if(cfg.get('openNewTab')) window.open(dest,'_blank','noopener'); else location.href=dest; },true);
+    a.addEventListener('click',e=>{ e.preventDefault(); if(window.top!==window.self){ try{ window.top.postMessage({z54536d9ead:true,url},'*'); }catch{} } if(cfg.get('openNewTab')) window.open(url,'_blank','noopener'); else location.href=url; },true);
   });
 }
 function workinkIsLinkPage(){
@@ -1266,7 +1306,7 @@ async function evadeWorkink(){
         pending.add(Number(o.id));
         uiStatus('work.ink: offer '+o.id+'…');
         const u=(r.mUrl||[]).find(x=>String(x.ID??x.id)===String(o.id));
-        const offerUrl=u&&(u.OfferUrl||u.offerUrl);
+        const offerUrl=u&&safeHttpUrl(u.OfferUrl||u.offerUrl);
         if(offerUrl){ try{ const w=window.open(offerUrl,'_blank','popup=yes,width=1000,height=760'); setTimeout(()=>{ try{ w.close(); }catch{} },4000); }catch{} }
         send(o.encrypted||JSON.stringify(o));
         await sleep(1000+Math.floor(Math.random()*2500));
@@ -1284,7 +1324,7 @@ async function evadeLinkvertise(){
   const p=location.pathname;
   if(p==='/'||p==='') return;
   const r=BpParams.get('r');
-  if(r){ try{ const d=atob(r); if(/^https?:/.test(d)){ redirect(d); return; } }catch{} }
+  if(r){ try{ const d=safeHttpUrl(atob(r)); if(d){ redirect(d); return; } }catch{} }
   let url=HREF, userAndHash='';
   if(url.includes('/dynamic')){ const rp=BpParams.get('r'); if(rp){ try{ userAndHash=decodeURIComponent(rp); }catch{ userAndHash=rp; } } url=url.replace(/[?&]o=sharing/g,''); }
   const delay=cfg.get('lvDelay');
@@ -1293,17 +1333,24 @@ async function evadeLinkvertise(){
   let resp=null;
   for(let attempt=1;attempt<=2;attempt++){ try{ resp=await evPost(EV_LV,{URL:url,userAndHash},{},60000); break; }catch(e){ if(attempt===2){ uiStatus('Linkvertise backend failed'); return; } await sleep(2000); } }
   if(!resp||resp.error){ uiStatus('Linkvertise: '+(resp?.error||'empty response')); return; }
-  if(resp.type==='url'&&typeof resp.resp==='string'&&/^https?:/.test(resp.resp)){
+  if(resp.type==='url'&&typeof resp.resp==='string'){
+    const dest=safeHttpUrl(resp.resp);
+    if(!dest){ uiStatus('Linkvertise: backend returned an invalid destination.'); return; }
     state.finished=true;
     ready().then(()=>{
       const c=document.createElement('div');
       c.style.cssText='position:fixed;inset:0;background:#0a0a12;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2147483647;font-family:Arial';
-      c.innerHTML=`<h2>Linkvertise bypassed</h2><div id="mlb-exp" style="color:#ff8a80;margin:12px">Link expires in 9s</div><a id="mlb-open" href="${resp.resp}" rel="noopener" referrerpolicy="origin" style="padding:14px 28px;background:#5ac8b4;color:#061210;border-radius:12px;font-weight:700;text-decoration:none">Open Destination</a>`;
+      const h=document.createElement('h2'); h.textContent='Linkvertise bypassed';
+      const exp=document.createElement('div'); exp.style.cssText='color:#ff8a80;margin:12px'; exp.textContent='Link expires in 9s';
+      const a=document.createElement('a');
+      a.href=dest; a.rel='noopener'; a.referrerPolicy='origin';
+      a.style.cssText='padding:14px 28px;background:#5ac8b4;color:#061210;border-radius:12px;font-weight:700;text-decoration:none';
+      a.textContent='Open Destination';
+      c.appendChild(h); c.appendChild(exp); c.appendChild(a);
       document.body.appendChild(c);
       let used=false, t=9;
-      const exp=c.querySelector('#mlb-exp');
       const iv=setInterval(()=>{ t--; exp.textContent=`Link expires in ${t}s`; if(t<=0){ clearInterval(iv); exp.textContent='Hash expired — refresh to retry'; used=true; } },1000);
-      c.querySelector('#mlb-open').addEventListener('click',e=>{ e.preventDefault(); if(used) return; used=true; clearInterval(iv); if(cfg.get('openNewTab')) window.open(resp.resp,'_blank','noopener'); else location.href=resp.resp; },true);
+      a.addEventListener('click',e=>{ e.preventDefault(); if(used) return; used=true; clearInterval(iv); if(cfg.get('openNewTab')) window.open(dest,'_blank','noopener'); else location.href=dest; },true);
     });
   } else if(resp.type==='paste'&&typeof resp.resp==='string'){ state.finished=true; try{ GM_setClipboard(resp.resp); }catch{} uiStatus('Paste content copied to clipboard ('+resp.resp.length+' chars)'); log('paste',resp.resp); }
   else uiStatus('Linkvertise: unrecognized response');
@@ -1345,16 +1392,17 @@ async function evadeLockr(){
 async function evadeLootlabs(){
   if(location.pathname==='/'||location.pathname==='') return;
   const attr=k=>document.documentElement.getAttribute(k);
+  const fail=msg=>{ uiStatus(msg+' — refresh the page manually to retry.'); };
   inject("window.fetch=(function(o){return function(){var u=typeof arguments[0]==='string'?arguments[0]:(arguments[0]&&arguments[0].url);if(u&&u.indexOf('/tc')!==-1&&arguments[1]&&arguments[1].method==='POST'&&!window.__mlbTc){return new Promise(function(){});}return o.apply(this,arguments);};})(window.fetch);");
   await ready();
   const p=await new Promise(res=>{ let n=0; const id=setInterval(()=>{ inject("document.documentElement.setAttribute('data-ll-p',(typeof p!=='undefined'&&p&&p.TID)?JSON.stringify(p):'null');"); const v=attr('data-ll-p'); if((v&&v!=='null')||n++>100){ clearInterval(id); try{ res(JSON.parse(v)); }catch{ res(null); } } },100); });
-  if(!p){ log('lootlabs: p never available'); return; }
+  if(!p){ log('lootlabs: p never available'); fail('LootLabs page data unavailable'); return; }
   inject("document.documentElement.setAttribute('data-ll-botd',JSON.stringify(document.botd||null));document.documentElement.setAttribute('data-ll-botds',document.session||'');");
   await sleep(300);
   if(attr('data-ll-botds')) inject("navigator.sendBeacon('/verify',JSON.stringify({session:document.session}));");
   const minTime=(window.top!==window.self)?30:10;
   for(let i=minTime;i>0&&!state.finished;i--){ uiStatus(`LootLabs wait ${i}s…`); await sleep(1000); }
-  let s; try{ const txt=await (await fetch('//'+p.CDN_DOMAIN+'/?tid='+p.TID+'&params_only=1')).text(); s=JSON.parse('['+txt.slice(1,-2)+']'); }catch{ return; }
+  let s; try{ const txt=await (await fetch('//'+p.CDN_DOMAIN+'/?tid='+p.TID+'&params_only=1')).text(); s=JSON.parse('['+txt.slice(1,-2)+']'); }catch{ fail('LootLabs config fetch failed'); return; }
   const tcUrl='https://'+s[29]+'/tc';
   const session=String(Math.floor(9*Math.random()+1)+Array(16).fill().map(()=>Math.floor(10*Math.random())).join('')+Math.floor(10*Math.random()));
   let cookieId=localStorage.getItem('ll_cookie_id'); if(!cookieId){ cookieId=String(Math.floor(9e8*Math.random())+1e8); localStorage.setItem('ll_cookie_id',cookieId); }
@@ -1365,13 +1413,12 @@ async function evadeLootlabs(){
   const puid=BpParams.get('puid'); if(puid) payload.puid=puid;
   inject(`(async()=>{try{window.__mlbTc=true;const r=await fetch(${JSON.stringify(tcUrl)},{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',mode:'cors',redirect:'follow',body:${JSON.stringify(JSON.stringify(payload))}});document.documentElement.setAttribute('data-ll-tc-status',String(r.status));document.documentElement.setAttribute('data-ll-tc-response',await r.text());}catch(e){document.documentElement.setAttribute('data-ll-tc-status','error');}})();`);
   const tc=await new Promise(res=>{ const id=setInterval(()=>{ const st=attr('data-ll-tc-status'); if(st){ clearInterval(id); res({status:st,response:attr('data-ll-tc-response')}); } },100); setTimeout(()=>{ clearInterval(id); res(null); },30000); });
-  const wipeReload=async msg=>{ try{ localStorage.clear(); }catch{} try{ sessionStorage.clear(); }catch{} document.cookie.split('; ').forEach(c=>{ const t=c.split('=')[0].trim(); document.cookie=t+'=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;'; document.cookie=t+'=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;domain=.'+location.hostname+';'; }); uiStatus(msg+', refreshing…'); await sleep(1500); location.reload(); };
-  if(!tc||tc.status!=='200') return wipeReload('LootLabs request failed');
-  let cats; try{ cats=JSON.parse(tc.response); }catch{ return wipeReload('LootLabs invalid response'); }
-  if(!cats?.length) return wipeReload('LootLabs no tasks');
+  if(!tc||tc.status!=='200') return fail('LootLabs request failed');
+  let cats; try{ cats=JSON.parse(tc.response); }catch{ return fail('LootLabs invalid response'); }
+  if(!cats?.length) return fail('LootLabs returned no tasks');
   cats.filter(c=>c.task_id!==41&&c.postback_url).forEach(c=>GM_xmlhttpRequest({method:'GET',url:c.postback_url,headers:{Referer:location.origin+'/',Origin:location.origin}}));
   cats=cats.filter(c=>c.task_id===41);
-  if(!cats.length) return wipeReload('LootLabs required task unavailable');
+  if(!cats.length) return fail('LootLabs required task unavailable');
   const urids=cats.map(c=>c.urid), taskIds=cats.map(c=>c.task_id);
   const C=Number(String(urids[0]).substr(-5))%3, E=s[9], tdHost=s[29];
   const M='https://'+C+'.'+E, P=cats[0].session_id||session;
@@ -1379,7 +1426,7 @@ async function evadeLootlabs(){
     const t=cats[i];
     inject(`navigator.sendBeacon(${JSON.stringify('https://enaightdecipie.com?event=task_clicked&session_id='+P+'&info='+(i+1))});`);
     inject(`navigator.sendBeacon(${JSON.stringify(M+'/st?uid='+t.urid+'&cat='+t.task_id)});`);
-    if(t.task_id===41&&t.ad_url){ const box=document.createElement('div'); box.id='mlb-ll-ad'; box.style.cssText='position:fixed;top:20%;left:50%;transform:translateX(-50%);z-index:2147483646;width:500px;height:500px;max-width:90vw;max-height:70vh;background:#fff;border-radius:10px;overflow:hidden;'; const f=document.createElement('iframe'); f.src=t.ad_url; f.style.cssText='width:100%;height:100%;border:0;'; box.appendChild(f); document.body.appendChild(box); }
+    if(t.task_id===41&&t.ad_url){ const adUrl=safeHttpUrl(t.ad_url); if(adUrl){ const box=document.createElement('div'); box.id='mlb-ll-ad'; box.style.cssText='position:fixed;top:20%;left:50%;transform:translateX(-50%);z-index:2147483646;width:500px;height:500px;max-width:90vw;max-height:70vh;background:#fff;border-radius:10px;overflow:hidden;'; const f=document.createElement('iframe'); f.src=adUrl; f.style.cssText='width:100%;height:100%;border:0;'; box.appendChild(f); document.body.appendChild(box); } }
     if(t.auto_complete_seconds!==undefined) setTimeout(()=>inject(`navigator.sendBeacon(${JSON.stringify(M+'/p?uid='+t.urid)});`),t.auto_complete_seconds*1000);
   }
   const wsUrl='wss://'+C+'.'+E+'/c?uid='+urids.join(',')+'&cat='+taskIds.join(',')+'&key='+p.KEY+'&session_id='+P+'&is_loot=1&tid='+p.TID;
@@ -1388,15 +1435,15 @@ async function evadeLootlabs(){
   const done=new Set(); let rMsg=null;
   document.documentElement.addEventListener('ll-ws-msg',()=>{
     const msg=attr('data-ll-ws-msg'); if(!msg) return;
-    if(msg.includes('r:')){ rMsg=msg.replace('r:',''); if(done.size>=cats.length||(cats[0].test_choose===1&&done.size>=2)){ const u=xor(rMsg); if(/^https?:/.test(u)){ document.getElementById('mlb-ll-ad')?.remove(); evReveal(u); } } return; }
-    if(msg==='Refresh Page') return location.reload();
+    if(msg.includes('r:')){ rMsg=msg.replace('r:',''); if(done.size>=cats.length||(cats[0].test_choose===1&&done.size>=2)){ const u=xor(rMsg); if(safeHttpUrl(u)){ document.getElementById('mlb-ll-ad')?.remove(); evReveal(u); } } return; }
+    if(msg==='Refresh Page'){ uiStatus('LootLabs asked for a page refresh — refresh manually to continue.'); return; }
     const parts=msg.split(',');
     if(parts.length>=2){
       const [urid,cat,ac]=parts; done.add(urid);
       document.getElementById('mlb-ll-ad')?.remove();
       try{ localStorage.setItem('t'+cat,JSON.stringify({value:1,expiry:null})); }catch{}
       inject(`fetch(${JSON.stringify('https://'+tdHost+'/td?ac='+(ac||'auto_complete')+'&urid='+urid+'&cat='+cat+'&tid='+p.TID)},{method:'GET',redirect:'follow',credentials:'include',mode:'cors'}).then(r=>r.text());`);
-      if((done.size>=cats.length||(cats[0].test_choose===1&&done.size>=2))&&rMsg){ const u=xor(rMsg); if(/^https?:/.test(u)) evReveal(u); }
+      if((done.size>=cats.length||(cats[0].test_choose===1&&done.size>=2))&&rMsg){ const u=xor(rMsg); if(safeHttpUrl(u)) evReveal(u); }
     }
   });
   await new Promise(res=>{ const id=setInterval(()=>{ if(state.finished){ clearInterval(id); res(); } },1000); setTimeout(()=>{ clearInterval(id); res(); },180000); });
@@ -1409,21 +1456,23 @@ function evadeSnipe(){
   let target=null;
   const find=()=>{ for(const f of document.getElementsByTagName('iframe')) if(isTarget(f)){ target=f; return; } };
   ready().then(()=>setTimeout(find,5000));
-  window.addEventListener('message',e=>{ const d=e?.data; if(!d||typeof d!=='object'||d.z54536d9ead!==true) return; if(!target||e.source!==target.contentWindow) return; const u=typeof d.url==='string'?d.url.trim():''; if(/^https?:\/\//.test(u)){ try{ window.top.location.href=u; }catch{ location.href=u; } } });
+  window.addEventListener('message',e=>{ const d=e?.data; if(!d||typeof d!=='object'||d.z54536d9ead!==true) return; if(!target||e.source!==target.contentWindow) return; const u=safeHttpUrl(typeof d.url==='string'?d.url.trim():''); if(u){ try{ window.top.location.href=u; }catch{ location.href=u; } } });
 }
-
-/* ============================ optional remote fallback ============================ */
 function adbypass(){ state.finished=true; location.assign('https://adbypass.org/bypass?bypass='+encodeURIComponent(HREF)); }
-function vipBypass(){ state.finished=true; location.assign('https://bypass.vip/userscript.html?url='+encodeURIComponent(HREF)+'&time=10&key='+cfg.get('vipKey')); }
+function vipBypass(){ state.finished=true; location.assign('https://bypass.vip/userscript.html?url='+encodeURIComponent(HREF)+'&time=10&key='+encodeURIComponent(cfg.get('vipKey')||'')); }
 function vipReturn(){
   const raw=BpParams.get('redirect');
-  let target=/^https?:/.test(raw)?raw:null;
-  if(!target){ try{ const d=decodeURIComponent(raw); if(/^https?:/.test(d)) target=d; }catch{} }
+  let target=safeHttpUrl(raw);
+  if(!target){ try{ target=safeHttpUrl(decodeURIComponent(raw)); }catch{ target=null; } }
   ready().then(()=>{
     const c=document.createElement('div');
-    c.style.cssText='position:fixed;inset:0;background:#121212;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:2147483647;font-family:Arial;padding:40px;';
+    c.style.cssText='position:fixed;inset:0;background:#121212;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:2147483647;font-family:Arial;padding:40px';
     const hash=target&&target.includes('hash=');
-    c.innerHTML=`<h2 style="color:#fff">MEGA-LINK-BYPASSER · bypass.vip</h2><div id="cd" style="margin:16px;font-size:1.2em;${hash?'color:#ff4d4d;font-weight:bold':'display:none'}"></div><button id="go" style="padding:12px 24px;background:#1E88E5;color:#fff;border:0;border-radius:8px;font-size:1.1em;cursor:pointer">Next</button><p style="color:#888;margin-top:20px;word-break:break-all">${target?target.slice(0,120):'Invalid redirect URL.'}</p>`;
+    c.innerHTML=`<h2 style="color:#fff">MEGA-LINK-BYPASSER · bypass.vip</h2><div id="cd" style="margin:16px;font-size:1.2em;${hash?'color:#ff4d4d;font-weight:bold':'display:none'}"></div><button id="go" style="padding:12px 24px;background:#1E88E5;color:#fff;border:0;border-radius:8px;font-size:1.1em;cursor:pointer">Next</button>`;
+    const note=document.createElement('p');
+    note.style.cssText='color:#888;margin-top:20px;word-break:break-all';
+    note.textContent = target ? target.slice(0,120) : 'Invalid or non-HTTP(S) redirect URL.';
+    c.appendChild(note);
     document.body.appendChild(c);
     const btn=c.querySelector('#go'), cd=c.querySelector('#cd');
     if(!target){ btn.disabled=true; return; }
@@ -1431,77 +1480,91 @@ function vipReturn(){
     btn.onclick=()=>{ btn.disabled=true; location.assign(target); };
   });
 }
-
-/* ============================ orchestrator ============================ */
 const EVADE_MAP=[
   {re:/(^|\.)work\.ink$/i,name:'work.ink (Evade relay)',run:evadeWorkink,primary:true,applicable:workinkIsLinkPage},
-  {re:/linkvertise\.com|link-center\.net|link-to\.net|linkvertise\.net|link-target\.net|link-hub\.net|direct-link\.net/i,name:'Linkvertise (Evade)',run:evadeLinkvertise,primary:true,applicable:()=>location.pathname!=='/'&&location.pathname!==''},
+  {re:/(^|\.)(linkvertise\.com|link-center\.net|link-to\.net|linkvertise\.net|link-target\.net|link-hub\.net|direct-link\.net)$/i,name:'Linkvertise (Evade)',run:evadeLinkvertise,primary:true,applicable:()=>location.pathname!=='/'&&location.pathname!==''},
   {re:/loot-?link|lootlinks|lootdest|links\.lootlabs\.gg|lootlabs\.com|links-loot|linksloot|ultra-links\.net|lootboost\.net|fast-links\.org|loot-reward\.com|loot-labs\.com/i,name:'LootLabs (local)',run:evadeLootlabs},
-  {re:/lockr\.(so|net)$/i,name:'lockr (local)',run:evadeLockr},
-  {re:/rekonise\.com$/i,name:'Rekonise (local)',run:evadeRekonise},
+  {re:/(^|\.)lockr\.(so|net)$/i,name:'lockr (local)',run:evadeLockr},
+  {re:/(^|\.)rekonise\.com$/i,name:'Rekonise (local)',run:evadeRekonise},
 ];
 const VIP_RE=/mega-guy\.com|loot-?link|lootlinks|lootdest|lootlabs|links-loot|linksloot|best-links\.org|direct-links?\.(net|org)|link-target\.(net|org)|link-hub\.net|drlinker\.com|megalnk\.com|linkvertise\.com|link-center\.net|adfoc\.us|boost\.ink|cuty\.io|cety\.app|mboost\.me|bst\.gg|booo\.st|mendationforc\.info|paster\.(so|gg)|rekonise\.com|social-unlock\.com|socialwolvez\.com|sub2get\.com|sub2unlock|sub4unlock|subfinal\.com|unlocknow\.net|v\.gd|ytsubme\.com|esohasl\.net|rbscripts\.net|megavip\.store|vip-linknetwork\.com|loot-labs\.com/i;
 const ADB_RE=/^(bit\.ly|tinyurl\.com|is\.gd|v\.gd|rebrand\.ly|shorte\.st|sub1s\.com|tinylink\.onl|link2unlock\.com|app\.link2unlock\.com|linkunlocker\.com|lockr\.to|bstlar\.com|empebau\.eu|pastelink\.net|rentry\.(co|xyz)|justpaste\.it|controlc\.com|privatebin\.[a-z.]+|pastebin\.com|gist\.github\.com|telegra\.ph|anotepad\.com)$/i;
-
-async function boot(){
-  if(BpParams.has('redirect')&&(document.referrer.includes('bypass.vip')||/userscript\.html/.test(HREF))){ vipReturn(); return; }
-
-  if(HOST==='work.ink' && cfg.get('pendingWorkinkLogin')){
-    cfg.set('pendingWorkinkLogin', false);
-    state.tier=2; state.engine='work.ink (own account login)';
-    await workinkOwnLogin();
-    return;
-  }
-
-  const ev=EVADE_MAP.find(e=>e.re.test(HOST));
-
-  /* ---- STRICT ALLOWLIST GATE ---- */
-  PROBE = true; probeHit = false;
-  try{ bassEarly(); bassDom(); }catch(e){ log('probe',e.message); }
-  PROBE = false;
-
-  if(TOP){
-    adbResult();
-    megaEnlace(); rinku(); pasterSo(); profitsfly(); soractrl(); acortalink(); bstlar(); konfBlock(); bassExtra();
-  }
-  evadeSnipe();
-
-  const listed = probeHit || !!ev || state.tier !== 0 || state.finished ||
-                 MODULE_RE.test(HOST) || (REMOTE() && (VIP_RE.test(HOST) || ADB_RE.test(HOST)));
-  if(!listed){ uiRoot?.remove(); return; }   // unlisted: no hooks, no UI, no timers
-
-  applyGlobalFeatures();
-
-  if(ev&&ev.primary){
-    if(ev.applicable && !ev.applicable()) return;
-    state.tier=2; state.engine=ev.name; uiStatus(ev.name+'…');
-    await ev.run();
-    if(!state.finished&&REMOTE()) adbypass();
-    else if(!state.finished) uiStatus('Evade exhausted. Click "remote" for a resolver.');
-    return;
-  }
-
-  if(TOP){ bassEarly(); ready().then(()=>bassDom()); }
-
-  if(ev){
-    await sleep(6000);
-    if(!state.finished){ state.tier=2; state.engine=ev.name; uiStatus(ev.name+'…'); await ev.run(); }
-    if(!state.finished&&REMOTE()) adbypass();
-    else if(!state.finished) uiStatus('Local engines exhausted. Click "remote" for a resolver.');
-    return;
-  }
-  if(state.tier===1){
-    await sleep(45000);
-    if(!state.finished&&REMOTE()){ VIP_RE.test(HOST)?vipBypass():adbypass(); }
-    else if(!state.finished) uiStatus('BASS exhausted. Click "remote" for a resolver.');
-    return;
-  }
-  if(REMOTE()&&(VIP_RE.test(HOST)||ADB_RE.test(HOST))){ state.tier=3; VIP_RE.test(HOST)?vipBypass():adbypass(); return; }
-
-  uiRoot?.remove();
+function runModule(name, callback){
+  try{
+    const r = callback();
+    if(r && typeof r.then === 'function') r.catch(e=>log(name, e && e.message ? e.message : e));
+    return r;
+  }catch(e){ log(name, e && e.message ? e.message : e); return null; }
 }
-
-/* ============================ menu ============================ */
+async function boot(){
+  try{
+    if(BpParams.has('redirect')&&(document.referrer.includes('bypass.vip')||/userscript\.html/.test(HREF))){ vipReturn(); return; }
+    if(HOST==='work.ink' && cfg.get('pendingWorkinkLogin')){
+      cfg.set('pendingWorkinkLogin', false);
+      state.tier=2; state.engine='work.ink (own account login)';
+      try{ await workinkOwnLogin(); }
+      catch(e){ log('work.ink login', e && e.message ? e.message : e); uiStatus('work.ink login failed: '+(e && e.message ? e.message : e)); }
+      return;
+    }
+    const ev=EVADE_MAP.find(e=>e.re.test(HOST));
+    if(ev && ev.primary && ev.applicable && !ev.applicable()) return;
+    PROBE = true; probeHit = false;
+    try{ bassEarly(); }catch(e){ log('probe bassEarly', e && e.message ? e.message : e); }
+    try{ bassDom(); }catch(e){ log('probe bassDom', e && e.message ? e.message : e); }
+    PROBE = false;
+    if(TOP){
+      runModule('adbResult', adbResult);
+      runModule('megaEnlace', megaEnlace);
+      runModule('rinku', rinku);
+      runModule('pasterSo', pasterSo);
+      runModule('profitsfly', profitsfly);
+      runModule('soractrl', soractrl);
+      runModule('acortalink', acortalink);
+      runModule('bstlar', bstlar);
+      runModule('konfBlock', konfBlock);
+      runModule('bassExtra', bassExtra);
+    }
+    runModule('evadeSnipe', evadeSnipe);
+    if(state.finished) return;
+    const listed = probeHit || !!ev || state.tier !== 0 || state.finished ||
+                   MODULE_RE.test(HOST) || (REMOTE() && (VIP_RE.test(HOST) || ADB_RE.test(HOST)));
+    if(!listed){ uiRoot?.remove(); return; }
+    applyGlobalFeatures();
+    if(ev && ev.primary){
+      state.tier=2; state.engine=ev.name; uiStatus(ev.name+'…');
+      try{ await ev.run(); }catch(e){ log(ev.name, e && e.message ? e.message : e); uiStatus(ev.name+' failed: '+(e && e.message ? e.message : e)); }
+      if(!state.finished && REMOTE()) adbypass();
+      else if(!state.finished) uiStatus('Evade exhausted. Click "remote" for a resolver.');
+      return;
+    }
+    if(TOP && !state.finished){
+      try{ bassEarly(); }catch(e){ log('bassEarly', e && e.message ? e.message : e); }
+      ready().then(()=>{ if(state.finished) return; try{ bassDom(); }catch(e){ log('bassDom', e && e.message ? e.message : e); } });
+    }
+    if(ev){
+      await sleep(6000);
+      if(!state.finished){
+        state.tier=2; state.engine=ev.name; uiStatus(ev.name+'…');
+        try{ await ev.run(); }catch(e){ log(ev.name, e && e.message ? e.message : e); uiStatus(ev.name+' failed: '+(e && e.message ? e.message : e)); }
+      }
+      if(!state.finished && REMOTE()) adbypass();
+      else if(!state.finished) uiStatus('Local engines exhausted. Click "remote" for a resolver.');
+      return;
+    }
+    if(state.tier===1){
+      await sleep(45000);
+      if(!state.finished && REMOTE()){ VIP_RE.test(HOST)?vipBypass():adbypass(); }
+      else if(!state.finished) uiStatus('BASS exhausted. Click "remote" for a resolver.');
+      return;
+    }
+    if(REMOTE()&&(VIP_RE.test(HOST)||ADB_RE.test(HOST))){ state.tier=3; VIP_RE.test(HOST)?vipBypass():adbypass(); return; }
+    uiRoot?.remove();
+  }catch(e){
+    PROBE=false;
+    log('boot error', e && e.message ? e.message : e);
+    uiStatus('Boot failed: '+(e && e.message ? e.message : e));
+  }
+}
 GM_registerMenuCommand('MLB: Detection report',()=>{
   const wi = (()=>{try{return localStorage.getItem('customerToken')?'present':'none';}catch{return 'n/a';}})();
   alert([
@@ -1509,21 +1572,19 @@ GM_registerMenuCommand('MLB: Detection report',()=>{
     `Host: ${HOST}`,
     `Tier: ${state.tier || 'n/a'}`,
     `Engine: ${state.engine || 'n/a'}`,
-    `Gate: ${state.tier || probeHit ? 'matched' : 'not matched (inert)'}`,
+    `Gate: ${(state.tier || probeHit) ? 'matched' : 'not matched (inert)'}`,
     `Remote fallback: ${REMOTE() ? 'ON' : 'OFF'}`,
     `work.ink session: ${wi}`
   ].join('\n'));
 });
-GM_registerMenuCommand('MLB: Log into work.ink (own account)',()=>{ workinkOwnLogin(); });
+GM_registerMenuCommand('MLB: Log into work.ink (own account)',()=>{ workinkOwnLogin().catch(e=>log('work.ink login', e && e.message ? e.message : e)); });
 GM_registerMenuCommand('MLB: Clear work.ink session',()=>{ try{ localStorage.removeItem('customerToken'); }catch{} try{ document.cookie='wpsession=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'; }catch{} alert('work.ink session cleared.'); });
 GM_registerMenuCommand('MLB: Toggle remote fallback (default OFF)',()=>{ const v=!REMOTE(); cfg.set('remoteFallback',v); alert('Remote fallback: '+(v?'ON':'OFF')); });
-GM_registerMenuCommand('MLB: Toggle AutoDL (file hosts)',()=>{ const v=!cfg.get('AutoDL'); cfg.set('AutoDL',v); alert('AutoDL: '+(v?'ON':'OFF')); });
 GM_registerMenuCommand('MLB: Force remote (adbypass) now',()=>{ state.finished=false; adbypass(); });
 GM_registerMenuCommand('MLB: Force remote (bypass.vip) now',()=>{ state.finished=false; vipBypass(); });
 GM_registerMenuCommand('MLB: Set bypass.vip key',()=>{ const k=prompt('bypass.vip key:',cfg.get('vipKey')); if(k!==null) cfg.set('vipKey',k.trim()); });
 GM_registerMenuCommand('MLB: Set Evade premium key (optional)',()=>{ const k=prompt('skipped.lol premium key (optional):',cfg.get('premiumKey')); if(k!==null) cfg.set('premiumKey',k.trim()); });
 GM_registerMenuCommand('MLB: Linkvertise safety delay (s)',()=>{ const s=prompt('Seconds before Linkvertise bypass (key systems need ~30):',String(cfg.get('lvDelay'))); if(s!==null&&!isNaN(+s)) cfg.set('lvDelay',Math.max(0,Math.min(90,+s))); });
-GM_registerMenuCommand('MLB: Check for updates',()=>GM_openInTab('https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.js',{active:true}));
-
+GM_registerMenuCommand('MLB: Check for updates',()=>GM_openInTab('https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/refs/heads/main/mega-link-bypasser.user.js',{active:true}));
 boot();
 })();
