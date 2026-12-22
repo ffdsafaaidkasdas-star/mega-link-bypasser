@@ -32,7 +32,7 @@ Rather than running all of them at once, mega-link-bypasser picks one engine per
 If the badge opens as plain text instead of an install prompt, install manually: Violentmonkey dashboard → **+** → **Install from URL**, then paste:
 
 ```
-https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/main/mega-link-bypasser.user.js
+https://raw.githubusercontent.com/ffdsafaaidkasdas-star/mega-link-bypasser/refs/heads/main/mega-link-bypasser.user.js
 ```
 
 ## How it works
